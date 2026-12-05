@@ -1,5 +1,6 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using SocialOps.Api.Features.Conversations.Application.Abstractions;
+using SocialOps.Api.Features.Conversations.Application.Dtos;
 using SocialOps.Api.Features.Conversations.Domain;
 using SocialOps.Api.Shared.Data;
 
@@ -28,6 +29,7 @@ namespace SocialOps.Api.Features.Conversations.Infrastructure
                 .Include(x => x.Customer)
                 .Include(x => x.SocialIdentity)
                 .Include(x => x.SocialAccount)
+                .Include(x => x.AssignedToUser)
                 .Include(x => x.Messages)
                 .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         }
@@ -58,14 +60,26 @@ namespace SocialOps.Api.Features.Conversations.Infrastructure
                     cancellationToken);
         }
 
-        public async Task<IReadOnlyList<Conversation>> GetInboxAsync(Guid organizationId, CancellationToken cancellationToken = default)
+        public async Task<IReadOnlyList<Conversation>> GetInboxAsync(
+            Guid organizationId,
+            AssigneeFilter? assigneeFilter = null,
+            CancellationToken cancellationToken = default)
         {
-            return await _dbContext.Conversations
+            var query = _dbContext.Conversations
                 .AsNoTracking()
-                .Where(x => x.OrganizationId == organizationId)
+                .Where(x => x.OrganizationId == organizationId);
+
+            if (assigneeFilter is not null)
+            {
+                var assigneeId = assigneeFilter.UserId;
+                query = query.Where(x => x.AssignedToUserId == assigneeId);
+            }
+
+            return await query
                 .Include(x => x.Customer)
                 .Include(x => x.SocialIdentity)
                 .Include(x => x.SocialAccount)
+                .Include(x => x.AssignedToUser)
                 .Include(x => x.Messages)
                 .OrderByDescending(x => x.LastMessageAt ?? x.CreatedAt)
                 .ToListAsync(cancellationToken);

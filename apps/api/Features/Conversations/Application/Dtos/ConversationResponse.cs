@@ -22,7 +22,9 @@ public sealed record GetConversationResponse(
     string Username,
     string SocialAccountName,
     ConversationStatus Status,
-    IReadOnlyList<GetConversationMessageResponse> Messages
+    IReadOnlyList<GetConversationMessageResponse> Messages,
+    Guid? AssignedToUserId,
+    string? AssignedToName
 );
 
 public sealed record GetConversationMessageResponse(

@@ -114,6 +114,9 @@ namespace SocialOps.Api.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("AssignedToUserId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -143,11 +146,15 @@ namespace SocialOps.Api.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AssignedToUserId");
+
                     b.HasIndex("CustomerId");
 
                     b.HasIndex("SocialAccountId");
 
                     b.HasIndex("SocialIdentityId");
+
+                    b.HasIndex("OrganizationId", "AssignedToUserId", "LastMessageAt");
 
                     b.HasIndex("OrganizationId", "Status", "LastMessageAt");
 
@@ -575,6 +582,11 @@ namespace SocialOps.Api.Migrations
 
             modelBuilder.Entity("SocialOps.Api.Features.Conversations.Domain.Conversation", b =>
                 {
+                    b.HasOne("SocialOps.Api.Features.Identity.Domain.User", "AssignedToUser")
+                        .WithMany()
+                        .HasForeignKey("AssignedToUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("SocialOps.Api.Features.Customers.Domain.Customer", "Customer")
                         .WithMany("Conversations")
                         .HasForeignKey("CustomerId")
@@ -598,6 +610,8 @@ namespace SocialOps.Api.Migrations
                         .HasForeignKey("SocialIdentityId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("AssignedToUser");
 
                     b.Navigation("Customer");
 

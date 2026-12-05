@@ -109,9 +109,12 @@ namespace SocialOps.Api.Features.Conversations.Application.Services
                 conversation.CreatedAt);
         }
 
-        public async Task<IReadOnlyList<GetInboxResponse>> GetAsync(Guid organizationId, CancellationToken cancellationToken = default)
+        public async Task<IReadOnlyList<GetInboxResponse>> GetAsync(
+            Guid organizationId,
+            AssigneeFilter? assigneeFilter = null,
+            CancellationToken cancellationToken = default)
         {
-            var conversations = await _conversationRepository.GetInboxAsync(organizationId, cancellationToken);
+            var conversations = await _conversationRepository.GetInboxAsync(organizationId, assigneeFilter, cancellationToken);
 
             return conversations.Select(conversation =>
                 {
@@ -127,7 +130,9 @@ namespace SocialOps.Api.Features.Conversations.Application.Services
                         conversation.SocialAccount.DisplayName,
                         conversation.Status,
                         lastMessage?.Content,
-                        lastMessage?.SentAt
+                        lastMessage?.SentAt,
+                        conversation.AssignedToUserId,
+                        conversation.AssignedToUser?.Name
                     );
                 })
                 .ToList();
@@ -164,7 +169,9 @@ namespace SocialOps.Api.Features.Conversations.Application.Services
                 conversation.SocialIdentity.Username,
                 conversation.SocialAccount.DisplayName,
                 conversation.Status,
-                messages
+                messages,
+                conversation.AssignedToUserId,
+                conversation.AssignedToUser?.Name
             );
         }
 

@@ -126,6 +126,12 @@ public sealed class MembershipService
 
         membership.Role = nextRole;
         membership.Version += 1;
+
+        if (nextRole == MembershipRole.Viewer)
+        {
+            await UnassignConversationsAsync(organizationId, membership.UserId, cancellationToken);
+        }
+
         await _dbContext.SaveChangesAsync(cancellationToken);
 
         return Map(membership, membership.User);
@@ -156,8 +162,25 @@ public sealed class MembershipService
             await EnsureAnotherOwnerExistsAsync(organizationId, membership.Id, cancellationToken);
         }
 
+        await UnassignConversationsAsync(organizationId, membership.UserId, cancellationToken);
         _dbContext.OrganizationMemberships.Remove(membership);
         await _dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    // Tracked changes, so they commit together with the membership change.
+    private async Task UnassignConversationsAsync(
+        Guid organizationId,
+        Guid userId,
+        CancellationToken cancellationToken)
+    {
+        var conversations = await _dbContext.Conversations
+            .Where(x => x.OrganizationId == organizationId && x.AssignedToUserId == userId)
+            .ToListAsync(cancellationToken);
+
+        foreach (var conversation in conversations)
+        {
+            conversation.AssignedToUserId = null;
+        }
     }
 
     private async Task EnsureAnotherOwnerExistsAsync(

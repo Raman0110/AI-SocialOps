@@ -1,4 +1,5 @@
-﻿using FluentValidation;
+﻿using System.Security.Claims;
+using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SocialOps.Api.Features.Conversations.Application.Services.SuggestReplyService;
@@ -25,6 +26,7 @@ public sealed class ConversationsController : ControllerBase
     private readonly AnalyzeConversationService _analyzeService;
     private readonly SuggestReplyService _suggestReplyService;
     private readonly GenerateAgentReplyService _generateAgentReplyService;
+    private readonly ConversationAssignmentService _assignmentService;
     private readonly ITenantContext _tenantContext;
 
     public ConversationsController(
@@ -35,6 +37,7 @@ public sealed class ConversationsController : ControllerBase
         AnalyzeConversationService analyzeService,
         SuggestReplyService suggestReplyService,
         GenerateAgentReplyService generateAgentReplyService,
+        ConversationAssignmentService assignmentService,
         ITenantContext tenantContext
         )
     {
@@ -45,6 +48,7 @@ public sealed class ConversationsController : ControllerBase
         _analyzeService = analyzeService;
         _suggestReplyService = suggestReplyService;
         _generateAgentReplyService = generateAgentReplyService;
+        _assignmentService = assignmentService;
         _tenantContext = tenantContext;
     }
 
@@ -103,7 +107,10 @@ public sealed class ConversationsController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<ActionResult<IReadOnlyList<GetInboxResponse>>> GetInbox([FromQuery] Guid? organizationId, CancellationToken cancellationToken)
+    public async Task<ActionResult<IReadOnlyList<GetInboxResponse>>> GetInbox(
+        [FromQuery] Guid? organizationId,
+        [FromQuery] string? assignee,
+        CancellationToken cancellationToken)
     {
         var tenantOrganizationId = _tenantContext.RequireOrganizationId();
 
@@ -112,7 +119,64 @@ public sealed class ConversationsController : ControllerBase
             _tenantContext.EnsureOrganization(organizationId.Value);
         }
 
-        var response = await _conversationService.GetAsync(tenantOrganizationId, cancellationToken);
+        if (!AssigneeFilter.TryParse(assignee, CurrentMemberUserId(), out var assigneeFilter))
+        {
+            ModelState.AddModelError(
+                nameof(assignee),
+                "Use 'unassigned', a user id, or 'me' (signed-in users only).");
+
+            return ValidationProblem(ModelState);
+        }
+
+        var response = await _conversationService.GetAsync(tenantOrganizationId, assigneeFilter, cancellationToken);
+
+        return Ok(response);
+    }
+
+    [HttpGet("assignees")]
+    public async Task<ActionResult<IReadOnlyList<AssignableMemberResponse>>> GetAssignees(CancellationToken cancellationToken)
+    {
+        var response = await _assignmentService.GetAssignableMembersAsync(
+            _tenantContext.RequireOrganizationId(),
+            cancellationToken);
+
+        return Ok(response);
+    }
+
+    [HttpPut("{conversationId:guid}/assignee")]
+    [Authorize(Policy = SocialOpsPolicies.TenantOperator)]
+    public async Task<ActionResult<ConversationAssignmentResponse>> Assign(
+        Guid conversationId,
+        [FromBody] AssignConversationRequest request,
+        CancellationToken cancellationToken)
+    {
+        var conversation = await RequireConversationAccess(conversationId, cancellationToken);
+
+        if (conversation is null) return NotFound();
+
+        var response = await _assignmentService.AssignAsync(
+            conversation.OrganizationId,
+            conversationId,
+            request.UserId,
+            cancellationToken);
+
+        return Ok(response);
+    }
+
+    [HttpDelete("{conversationId:guid}/assignee")]
+    [Authorize(Policy = SocialOpsPolicies.TenantOperator)]
+    public async Task<ActionResult<ConversationAssignmentResponse>> Unassign(
+        Guid conversationId,
+        CancellationToken cancellationToken)
+    {
+        var conversation = await RequireConversationAccess(conversationId, cancellationToken);
+
+        if (conversation is null) return NotFound();
+
+        var response = await _assignmentService.UnassignAsync(
+            conversation.OrganizationId,
+            conversationId,
+            cancellationToken);
 
         return Ok(response);
     }
@@ -174,6 +238,13 @@ public sealed class ConversationsController : ControllerBase
 
         return Ok(response);
     }
+
+    // Only user sessions carry a membership; API keys are machines and have no "me".
+    private Guid? CurrentMemberUserId() =>
+        User.HasClaim(claim => claim.Type == SocialOpsClaimTypes.MembershipId) &&
+        Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)
+            ? userId
+            : null;
 
     private async Task<GetConversationResponse?> RequireConversationAccess(
         Guid conversationId,
