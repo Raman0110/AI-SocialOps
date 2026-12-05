@@ -1,6 +1,7 @@
 ﻿using SocialOps.Api.Features.Customers.Domain;
 using SocialOps.Api.Features.Organizations.Domain;
 using SocialOps.Api.Features.SocialAccounts.Domain;
+using SocialOps.Api.Features.Identity.Domain;
 
 namespace SocialOps.Api.Features.Conversations.Domain;
 
@@ -15,6 +16,8 @@ public class Conversation
     public Guid SocialAccountId { get; set; }
 
     public Guid SocialIdentityId { get; set; }
+
+    public Guid? AssignedToUserId { get; set; }
 
     public ConversationStatus Status { get; set; } = ConversationStatus.Open;
 
@@ -32,5 +35,9 @@ public class Conversation
 
     public SocialIdentity SocialIdentity { get; set; } = null!;
 
+    public User? AssignedToUser { get; set; }
+
     public ICollection<Message> Messages { get; set; } = new List<Message>();
+
+    public ICollection<InternalNote> InternalNotes { get; set; } = new List<InternalNote>();
 }

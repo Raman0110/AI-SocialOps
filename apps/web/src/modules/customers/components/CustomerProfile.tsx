@@ -1,57 +1,88 @@
+import { Button, Timeline } from "antd";
+import type { ColumnsType } from "antd/es/table";
 import {
-  AuditOutlined,
+  ArrowLeftOutlined,
   CommentOutlined,
-  DollarOutlined,
   EnvironmentOutlined,
   IdcardOutlined,
   MailOutlined,
   PhoneOutlined,
+  ShieldAlertIcon,
+  TeamOutlined,
 } from "../../../shared/icons";
-import { Button, Card, Descriptions, Empty, Space, Statistic, Table, Tag, Timeline, Typography } from "antd";
-import type { ColumnsType } from "antd/es/table";
+import {
+  Badge,
+  CopyableId,
+  DataTable,
+  EmptyState,
+  Inset,
+  KeyValue,
+  Metric,
+  Panel,
+  PanelHeader,
+  PanelSection,
+  PlatformBadge,
+  StatusBadge,
+} from "../../../shared/ui";
 import type { Customer, CustomerConversationSummary, CustomerSocialIdentity } from "../types/customers";
-
-const { Paragraph, Text, Title } = Typography;
 
 interface CustomerProfileProps {
   customer: Customer | null;
   onOpenInbox: () => void;
+  /** Closes the slide-over on small screens. */
+  onClose?: () => void;
 }
 
-export function CustomerProfile({ customer, onOpenInbox }: CustomerProfileProps) {
+/** Inspector: sticky header with state and actions, key metrics, then detail panels. */
+export function CustomerProfile({ customer, onOpenInbox, onClose }: CustomerProfileProps) {
   if (!customer) {
     return (
-      <div className="grid h-full place-items-center p-8">
-        <Empty description="Select a customer to view their profile." />
+      <div className="flex h-full flex-col items-center justify-center">
+        <EmptyState
+          icon={<TeamOutlined />}
+          title="Select a customer to view their profile."
+          action={
+            onClose && (
+              <Button size="small" onClick={onClose} className="lg:!hidden">
+                Back to list
+              </Button>
+            )
+          }
+        />
       </div>
     );
   }
 
   return (
-    <div className="h-full overflow-y-auto p-5">
-      <section className="rounded-md border border-slate-200 bg-white p-5">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <Space wrap className="mb-2">
-              <Title level={3} className="mb-0">
-                {customer.name}
-              </Title>
-              <Tag color={segmentColors[customer.segment]}>{customer.segment}</Tag>
-              <Tag color={statusColors[customer.status]}>{customer.status}</Tag>
-            </Space>
-            <Space wrap size={[16, 6]} className="text-slate-600">
-              <Text type="secondary">
+    <div className="flex h-full flex-col">
+      <header className="shrink-0 border-b border-line bg-surface px-4 py-3 sm:px-5">
+        {onClose && (
+          <Button
+            type="text"
+            size="small"
+            icon={<ArrowLeftOutlined />}
+            onClick={onClose}
+            className="-ml-2 mb-1 lg:!hidden"
+          >
+            Back to list
+          </Button>
+        )}
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="m-0 truncate text-base font-semibold leading-6 text-fg">{customer.name}</h2>
+            <p className="m-0 flex flex-wrap gap-x-4 gap-y-1 text-xs text-fg-muted">
+              <span className="inline-flex items-center gap-1">
                 <MailOutlined /> {customer.email}
-              </Text>
+              </span>
               {customer.phone && (
-                <Text type="secondary">
+                <span className="inline-flex items-center gap-1">
                   <PhoneOutlined /> {customer.phone}
-                </Text>
+                </span>
               )}
-              <Text type="secondary">
+              <span className="inline-flex items-center gap-1">
                 <EnvironmentOutlined /> {customer.location}
-              </Text>
-            </Space>
+              </span>
+            </p>
           </div>
 
           <Button type="primary" icon={<CommentOutlined />} onClick={onOpenInbox}>
@@ -59,85 +90,106 @@ export function CustomerProfile({ customer, onOpenInbox }: CustomerProfileProps)
           </Button>
         </div>
 
-        <div className="mt-5 grid grid-cols-1 gap-3 md:grid-cols-3">
-          <Card size="small" className="">
-            <Statistic
-              title="Lifetime value"
-              value={customer.lifetimeValue}
-              prefix={<DollarOutlined />}
-              precision={0}
-            />
-          </Card>
-          <Card size="small" className="">
-            <Statistic title="Conversations" value={customer.totalConversations} />
-          </Card>
-          <Card size="small" className="">
-            <Statistic title="Connected identities" value={customer.socialIdentities.length} />
-          </Card>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <SegmentBadge segment={customer.segment} />
+          <StatusBadge status={customer.status} />
         </div>
-      </section>
+      </header>
 
-      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-[1.35fr_0.85fr]">
-        <section className="space-y-4">
-          <Card title="Customer context" className="">
-            <Descriptions column={1} size="small">
-              <Descriptions.Item label="Primary segment">{customer.segment}</Descriptions.Item>
-              <Descriptions.Item label="Last seen">
-                {formatDateTime(customer.lastSeenAt)}
-              </Descriptions.Item>
-              <Descriptions.Item label="Tags">
-                <Space wrap>
-                  {customer.tags.map((tag) => (
-                    <Tag key={tag}>{tag}</Tag>
-                  ))}
-                </Space>
-              </Descriptions.Item>
-            </Descriptions>
-            <Paragraph className="mt-4 rounded-md bg-slate-50 p-3 text-sm text-slate-600">
-              {customer.notes}
-            </Paragraph>
-          </Card>
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto bg-canvas p-4">
+        <Panel className="grid grid-cols-1 gap-4 px-5 py-4 sm:grid-cols-3">
+          <Metric label="Lifetime value" value={formatCurrency(customer.lifetimeValue)} />
+          <Metric label="Conversations" value={customer.totalConversations} />
+          <Metric label="Connected identities" value={customer.socialIdentities.length} />
+        </Panel>
 
-          <Card title="Recent conversations" className="">
-            <Table
-              rowKey="id"
-              size="small"
-              pagination={false}
+        <Panel>
+          <PanelHeader title="Customer context" />
+          <PanelSection>
+            <KeyValue
+              items={[
+                { label: "Primary segment", value: customer.segment },
+                { label: "Last seen", value: <span className="tnum">{formatDateTime(customer.lastSeenAt)}</span> },
+                {
+                  label: "Tags",
+                  value:
+                    customer.tags.length > 0 ? (
+                      <div className="flex flex-wrap gap-1.5">
+                        {customer.tags.map((tag) => (
+                          <Badge key={tag}>{tag}</Badge>
+                        ))}
+                      </div>
+                    ) : (
+                      <Badge>None</Badge>
+                    ),
+                },
+              ]}
+            />
+            {customer.notes && (
+              <Inset className="mt-4">
+                <p className="m-0 text-[13px] leading-5 text-fg-secondary">{customer.notes}</p>
+              </Inset>
+            )}
+          </PanelSection>
+        </Panel>
+
+        <Panel className="overflow-hidden">
+          <PanelHeader title="Recent conversations" />
+          <div className="border-t border-line">
+            <DataTable<CustomerConversationSummary>
+              rows={customer.conversations}
+              rowId={(conversation) => conversation.id}
               columns={conversationColumns}
-              dataSource={customer.conversations}
+              empty={<EmptyState icon={<CommentOutlined />} title="No conversations yet." />}
             />
-          </Card>
+          </div>
+        </Panel>
 
-          <Card title="Social identities" className="">
-            <Table
-              rowKey="id"
-              size="small"
-              pagination={false}
+        <Panel className="overflow-hidden">
+          <PanelHeader title="Social identities" />
+          <div className="border-t border-line">
+            <DataTable<CustomerSocialIdentity>
+              rows={customer.socialIdentities}
+              rowId={(identity) => identity.id}
               columns={identityColumns}
-              dataSource={customer.socialIdentities}
+              empty={<EmptyState icon={<IdcardOutlined />} title="No social identities linked." />}
             />
-          </Card>
-        </section>
+          </div>
+        </Panel>
 
-        <section className="space-y-4">
-          <Card title="Activity timeline" className="">
-            <Timeline
-              items={customer.activity.map((item) => ({
-                content: (
-                  <div>
-                    <Text strong>{item.title}</Text>
-                    <Text type="secondary" className="block text-xs">
-                      {formatDateTime(item.createdAt)}
-                    </Text>
-                    <Text className="block text-sm text-slate-600">{item.description}</Text>
-                  </div>
-                ),
-              }))}
-            />
-          </Card>
-        </section>
+        <Panel>
+          <PanelHeader title="Activity timeline" />
+          <PanelSection>
+            {customer.activity.length > 0 ? (
+              <Timeline
+                items={customer.activity.map((item) => ({
+                  content: (
+                    <div>
+                      <span className="block text-[13px] font-medium text-fg">{item.title}</span>
+                      <span className="tnum block text-xs text-fg-muted">{formatDateTime(item.createdAt)}</span>
+                      <span className="block text-[13px] text-fg-secondary">{item.description}</span>
+                    </div>
+                  ),
+                }))}
+              />
+            ) : (
+              <EmptyState title="No activity recorded yet." />
+            )}
+          </PanelSection>
+        </Panel>
       </div>
     </div>
+  );
+}
+
+/** Segments are neutral; only "At risk" draws attention. */
+function SegmentBadge({ segment }: { segment: Customer["segment"] }) {
+  return segment === "At risk" ? (
+    <Badge tone="danger" icon={<ShieldAlertIcon />}>
+      {segment}
+    </Badge>
+  ) : (
+    <Badge>{segment}</Badge>
   );
 }
 
@@ -145,9 +197,7 @@ const identityColumns: ColumnsType<CustomerSocialIdentity> = [
   {
     title: "Platform",
     dataIndex: "platform",
-    render: (platform: CustomerSocialIdentity["platform"]) => (
-      <Tag color={platformColors[platform]}>{platform}</Tag>
-    ),
+    render: (platform: CustomerSocialIdentity["platform"]) => <PlatformBadge platform={platform} />,
   },
   {
     title: "Username",
@@ -156,7 +206,7 @@ const identityColumns: ColumnsType<CustomerSocialIdentity> = [
   {
     title: "External account",
     dataIndex: "externalAccountId",
-    render: (value: string) => <Text code>{value}</Text>,
+    render: (value: string) => <CopyableId value={value} visible={24} />,
   },
   {
     title: "Company account",
@@ -166,9 +216,9 @@ const identityColumns: ColumnsType<CustomerSocialIdentity> = [
     title: "Type",
     dataIndex: "isPrimary",
     render: (isPrimary: boolean) => (
-      <Tag icon={<IdcardOutlined />} color={isPrimary ? "blue" : "default"}>
+      <Badge tone={isPrimary ? "info" : "neutral"} icon={<IdcardOutlined />}>
         {isPrimary ? "Primary" : "Linked"}
-      </Tag>
+      </Badge>
     ),
   },
 ];
@@ -181,25 +231,17 @@ const conversationColumns: ColumnsType<CustomerConversationSummary> = [
   {
     title: "Platform",
     dataIndex: "platform",
-    render: (platform: CustomerConversationSummary["platform"]) => (
-      <Tag color={platformColors[platform]}>{platform}</Tag>
-    ),
+    render: (platform: CustomerConversationSummary["platform"]) => <PlatformBadge platform={platform} />,
   },
   {
     title: "Status",
     dataIndex: "status",
-    render: (status: CustomerConversationSummary["status"]) => (
-      <Tag color={conversationStatusColors[status]}>{status}</Tag>
-    ),
+    render: (status: CustomerConversationSummary["status"]) => <StatusBadge status={status} />,
   },
   {
     title: "Last message",
     dataIndex: "lastMessageAt",
-    render: (value: string) => (
-      <Text type="secondary">
-        <AuditOutlined /> {formatDateTime(value)}
-      </Text>
-    ),
+    render: (value: string) => <span className="tnum text-fg-muted">{formatDateTime(value)}</span>,
   },
 ];
 
@@ -212,30 +254,10 @@ function formatDateTime(value: string) {
   }).format(new Date(value));
 }
 
-const platformColors: Record<CustomerSocialIdentity["platform"], string> = {
-  Instagram: "magenta",
-  Facebook: "blue",
-  X: "default",
-  TikTok: "purple",
-  WhatsApp: "green",
-};
-
-const statusColors: Record<Customer["status"], string> = {
-  Active: "processing",
-  "Needs attention": "error",
-  Resolved: "success",
-};
-
-const segmentColors: Record<Customer["segment"], string> = {
-  VIP: "gold",
-  "Repeat buyer": "blue",
-  "New lead": "green",
-  "At risk": "red",
-};
-
-const conversationStatusColors: Record<CustomerConversationSummary["status"], string> = {
-  Open: "processing",
-  Pending: "warning",
-  Resolved: "success",
-  Escalated: "error",
-};
+function formatCurrency(value: number) {
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    maximumFractionDigits: 0,
+  }).format(value);
+}

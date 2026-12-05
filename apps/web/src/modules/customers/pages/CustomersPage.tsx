@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { Alert, Input, Select, Spin, Typography } from "antd";
+import { Alert, Input, Select } from "antd";
+import { Panel, SkeletonRows } from "../../../shared/ui";
 import { CustomerList } from "../components/CustomerList";
 import { CustomerProfile } from "../components/CustomerProfile";
 import {
@@ -7,8 +8,6 @@ import {
   type CustomerDataSource,
 } from "../services/customerDataSource";
 import type { Customer, CustomerSegment } from "../types/customers";
-
-const { Text, Title } = Typography;
 
 interface CustomersPageProps {
   onOpenInbox: () => void;
@@ -23,6 +22,7 @@ export function CustomersPage({
   const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [segmentFilter, setSegmentFilter] = useState<CustomerSegment | "All">("All");
+  const [detailOpen, setDetailOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -79,49 +79,45 @@ export function CustomersPage({
     loadCustomers();
   }, [dataSource]);
 
-  function handleSelectCustomer(customerId: string) {
-    setSelectedCustomerId(customerId);
-  }
-
   if (loading) {
     return (
-      <div className="grid min-h-[60vh] place-items-center">
-        <Spin description="Loading customers..." />
-      </div>
+      <Panel as="div" className="overflow-hidden" aria-busy="true">
+        <span className="sr-only">Loading customers...</span>
+        <SkeletonRows rows={5} columns={4} />
+      </Panel>
     );
   }
 
   if (error) {
     return (
-      <div className="grid min-h-[60vh] place-items-center">
-        <Alert showIcon type="error" message={error} />
+      <div className="mx-auto max-w-xl pt-10">
+        <Alert showIcon type="error" title={error} />
       </div>
     );
   }
 
   return (
-    <div className="flex h-[calc(100vh-64px)] gap-4 bg-slate-100 p-4">
-      <aside className="w-[380px] shrink-0 overflow-hidden rounded-md border border-slate-200 bg-white">
-        <div className="border-b border-slate-200 bg-slate-50/80 p-4">
-          <Title level={5} className="mb-1">
-            Customers
-          </Title>
-          <Text type="secondary">
+    <div className="grid h-[calc(100vh-88px)] grid-cols-1 grid-rows-[minmax(0,1fr)] gap-4 sm:h-[calc(100vh-104px)] lg:grid-cols-[360px_minmax(0,1fr)]">
+      <Panel as="aside" className="flex min-h-0 flex-col overflow-hidden">
+        <div className="shrink-0 border-b border-line px-4 py-3">
+          <h2 className="m-0 text-sm font-semibold text-fg">Customers</h2>
+          <p className="tnum m-0 text-xs text-fg-muted">
             {filteredCustomers.length} of {customers.length} customer profiles
-          </Text>
+          </p>
 
           <Input.Search
             value={searchTerm}
             onChange={(event) => setSearchTerm(event.target.value)}
             placeholder="Search by name, email, or tag"
-            className="mt-4"
+            className="mt-3"
             allowClear
           />
 
           <Select
+            aria-label="Filter by segment"
             value={segmentFilter}
             onChange={(value) => setSegmentFilter(value)}
-            className="mt-3 w-full"
+            className="mt-2 w-full"
             options={[
               { value: "All", label: "All segments" },
               { value: "VIP", label: "VIP" },
@@ -132,15 +128,29 @@ export function CustomersPage({
           />
         </div>
 
-        <CustomerList
-          customers={filteredCustomers}
-          selectedCustomerId={visibleSelectedCustomerId}
-          onSelect={handleSelectCustomer}
-        />
-      </aside>
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <CustomerList
+            customers={filteredCustomers}
+            selectedCustomerId={visibleSelectedCustomerId}
+            onSelect={(customerId) => {
+              setSelectedCustomerId(customerId);
+              setDetailOpen(true);
+            }}
+          />
+        </div>
+      </Panel>
 
-      <main className="min-w-0 flex-1 overflow-hidden rounded-md border border-slate-200 bg-white">
-        <CustomerProfile customer={selectedCustomer} onOpenInbox={onOpenInbox} />
+      {/* Slide-over below lg, inline column from lg up */}
+      <main
+        className={`min-h-0 min-w-0 overflow-hidden bg-surface lg:static lg:z-auto lg:block lg:rounded-lg lg:border lg:border-line ${
+          detailOpen ? "fixed inset-0 z-40 block" : "hidden"
+        }`}
+      >
+        <CustomerProfile
+          customer={selectedCustomer}
+          onOpenInbox={onOpenInbox}
+          onClose={() => setDetailOpen(false)}
+        />
       </main>
     </div>
   );

@@ -31,7 +31,7 @@ export function DataTable<T extends object>({
   }
 
   return (
-    <div className="data-table h-full overflow-auto">
+    <div className={`data-table h-full overflow-auto ${onSelect ? "" : "data-table-static"}`}>
     <Table<T>
       size="small"
       pagination={false}

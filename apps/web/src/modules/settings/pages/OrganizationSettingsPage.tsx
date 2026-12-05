@@ -1,18 +1,6 @@
-import { DeleteOutlined, PlusOutlined } from "../../../shared/icons";
-import {
-  Alert,
-  Button,
-  Form,
-  Input,
-  Modal,
-  Popconfirm,
-  Select,
-  Spin,
-  Table,
-  Tag,
-  Typography,
-  message,
-} from "antd";
+import { DeleteOutlined, LockOutlined, PlusOutlined, TeamOutlined } from "../../../shared/icons";
+import { Badge, DataTable, EmptyState, Panel, PanelHeader } from "../../../shared/ui";
+import { Alert, Button, Form, Input, Modal, Popconfirm, Select, message } from "antd";
 import { useEffect, useState } from "react";
 import {
   createMembership,
@@ -24,7 +12,6 @@ import {
 } from "../../../api/memberships";
 import type { OrganizationRole } from "../../auth/types/auth";
 
-const { Text, Title } = Typography;
 const roles: OrganizationRole[] = ["Owner", "Admin", "Agent", "Viewer"];
 
 interface OrganizationSettingsPageProps {
@@ -67,12 +54,13 @@ export function OrganizationSettingsPage({
 
   if (!canManage) {
     return (
-      <Alert
-        type="warning"
-        showIcon
-        message="Administrator access required"
-        description="Only organization owners and administrators can manage memberships."
-      />
+      <Panel>
+        <EmptyState
+          icon={<LockOutlined />}
+          title="Administrator access required"
+          description="Only organization owners and administrators can manage memberships."
+        />
+      </Panel>
     );
   }
 
@@ -112,48 +100,44 @@ export function OrganizationSettingsPage({
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {contextHolder}
-      <section className="rounded-xl border border-slate-200 bg-white p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <Title level={4} className="mb-1">Organization members</Title>
-            <Text type="secondary">
-              Manage access to {organizationName}. Authorization is enforced by the API.
-            </Text>
-          </div>
-          <Button type="primary" icon={<PlusOutlined />} onClick={() => setModalOpen(true)}>
-            Add member
-          </Button>
-        </div>
-      </section>
 
-      {error && <Alert type="error" showIcon message={error} />}
+      {error && <Alert type="error" showIcon title={error} />}
 
-      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-        {loading ? (
-          <div className="grid min-h-48 place-items-center"><Spin /></div>
-        ) : (
-          <Table<Membership>
-            rowKey="id"
-            pagination={false}
-            dataSource={members}
+      <Panel className="overflow-hidden">
+        <PanelHeader
+          title="Organization members"
+          description={`Manage access to ${organizationName}. Authorization is enforced by the API.`}
+          actions={
+            <Button type="primary" icon={<PlusOutlined />} onClick={() => setModalOpen(true)}>
+              Add member
+            </Button>
+          }
+        />
+        <div className="border-t border-line">
+          <DataTable<Membership>
+            rows={members}
+            rowId={(member) => member.id}
+            loading={loading}
+            empty={<EmptyState icon={<TeamOutlined />} title="No members to show." />}
             columns={[
               {
                 title: "Member",
                 render: (_, member) => (
                   <div>
-                    <Text strong>{member.name}</Text>
-                    <Text type="secondary" className="block text-xs">{member.email}</Text>
+                    <span className="block text-[13px] font-medium text-fg">{member.name}</span>
+                    <span className="block text-xs text-fg-muted">{member.email}</span>
                   </div>
                 ),
               },
               {
                 title: "Role",
                 render: (_, member) => member.userId === currentUserId ? (
-                  <Tag color="blue">{member.role} · You</Tag>
+                  <Badge>{member.role} · You</Badge>
                 ) : (
                   <Select
+                    aria-label={`Role for ${member.name}`}
                     value={member.role}
                     className="w-32"
                     onChange={(role: OrganizationRole) => void handleRoleChange(member, role)}
@@ -166,7 +150,7 @@ export function OrganizationSettingsPage({
               {
                 title: "Joined",
                 dataIndex: "createdAt",
-                render: (value: string) => new Date(value).toLocaleDateString(),
+                render: (value: string) => <span className="tnum">{new Date(value).toLocaleDateString()}</span>,
               },
               {
                 title: "",
@@ -183,8 +167,8 @@ export function OrganizationSettingsPage({
               },
             ]}
           />
-        )}
-      </section>
+        </div>
+      </Panel>
 
       <Modal
         title="Add organization member"
