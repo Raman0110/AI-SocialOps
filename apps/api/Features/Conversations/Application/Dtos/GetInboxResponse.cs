@@ -11,5 +11,7 @@ public sealed record GetInboxResponse(
     string SocialAccountName,
     ConversationStatus Status,
     string? LastMessage,
-    DateTime? LastMessageAt
+    DateTime? LastMessageAt,
+    Guid? AssignedToUserId,
+    string? AssignedToName
 );

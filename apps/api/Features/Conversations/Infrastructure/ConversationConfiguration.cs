@@ -25,6 +25,13 @@ public sealed class ConversationConfiguration: IEntityTypeConfiguration<Conversa
             x.LastMessageAt
         });
 
+        builder.HasIndex(x => new
+        {
+            x.OrganizationId,
+            x.AssignedToUserId,
+            x.LastMessageAt
+        });
+
         builder.HasOne(x => x.AssignedToUser)
             .WithMany()
             .HasForeignKey(x => x.AssignedToUserId);

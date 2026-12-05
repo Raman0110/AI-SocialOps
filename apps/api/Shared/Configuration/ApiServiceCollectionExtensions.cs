@@ -216,6 +216,7 @@ public static class ApiServiceCollectionExtensions
         services.AddValidatorsFromAssemblyContaining<SocialOpsDbContext>();
         services.AddScoped<AnalyzeConversationService>();
         services.AddScoped<ConversationsService>();
+        services.AddScoped<ConversationAssignmentService>();
         services.AddScoped<MessageService>();
         services.AddScoped<OrganizationService>();
         services.AddScoped<CustomerService>();

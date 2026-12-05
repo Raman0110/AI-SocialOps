@@ -1,4 +1,5 @@
-﻿using SocialOps.Api.Features.Conversations.Domain;
+﻿using SocialOps.Api.Features.Conversations.Application.Dtos;
+using SocialOps.Api.Features.Conversations.Domain;
 
 namespace SocialOps.Api.Features.Conversations.Application.Abstractions
 {
@@ -18,6 +19,9 @@ namespace SocialOps.Api.Features.Conversations.Application.Abstractions
 
         Task SaveChangesAsync(CancellationToken cancellationToken = default);
 
-        Task<IReadOnlyList<Conversation>> GetInboxAsync(Guid organizationId, CancellationToken cancellationToken = default);
+        Task<IReadOnlyList<Conversation>> GetInboxAsync(
+            Guid organizationId,
+            AssigneeFilter? assigneeFilter = null,
+            CancellationToken cancellationToken = default);
     }
 }
