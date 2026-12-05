@@ -48,6 +48,7 @@ export function Badge({ tone = "neutral", icon, children, className = "" }: Badg
 
 const statusMap: Record<string, { tone: Tone; icon: ReactNode }> = {
   open: { tone: "info", icon: <DashedCircleIcon /> },
+  active: { tone: "info", icon: <DashedCircleIcon /> },
   pending: { tone: "warning", icon: <ClockCircleOutlined /> },
   queued: { tone: "warning", icon: <ClockCircleOutlined /> },
   running: { tone: "info", icon: <DashedCircleIcon /> },
@@ -65,6 +66,7 @@ const statusMap: Record<string, { tone: Tone; icon: ReactNode }> = {
   disconnected: { tone: "danger", icon: <XCircleIcon /> },
   failing: { tone: "danger", icon: <XCircleIcon /> },
   "needs reauth": { tone: "warning", icon: <ExclamationCircleOutlined /> },
+  "needs attention": { tone: "danger", icon: <ExclamationCircleOutlined /> },
   disabled: { tone: "neutral", icon: <DisconnectOutlined /> },
   "not configured": { tone: "neutral", icon: <ClockCircleOutlined /> },
 };

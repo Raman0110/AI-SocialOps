@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { Alert, Button, Empty, Form, Input, Popconfirm, Spin, Typography, message } from "antd";
-import { DeleteOutlined, PlusOutlined } from "../../../shared/icons";
+import { Alert, Button, Form, Input, Popconfirm, message } from "antd";
+import { BookOutlined, DeleteOutlined, PlusOutlined } from "../../../shared/icons";
+import { EmptyState, Panel, PanelHeader, PanelSection, SkeletonRows } from "../../../shared/ui";
 import {
   defaultKnowledgeDataSource,
   type KnowledgeDataSource,
@@ -11,8 +12,6 @@ import {
   type CreateKnowledgeEntryInput,
   type KnowledgeEntry,
 } from "../types/knowledge";
-
-const { Paragraph, Text, Title } = Typography;
 
 interface KnowledgePageProps {
   dataSource?: KnowledgeDataSource;
@@ -81,75 +80,85 @@ export function KnowledgePage({ dataSource = defaultKnowledgeDataSource }: Knowl
 
   if (loading) {
     return (
-      <div className="grid min-h-[60vh] place-items-center">
-        <Spin description="Loading knowledge base..." />
-      </div>
+      <Panel as="div" className="overflow-hidden" aria-busy="true">
+        <span className="sr-only">Loading knowledge base...</span>
+        <SkeletonRows rows={5} columns={3} />
+      </Panel>
     );
   }
 
   if (error) {
     return (
-      <div className="grid min-h-[60vh] place-items-center">
-        <Alert showIcon type="error" message={error} />
+      <div className="mx-auto max-w-xl pt-10">
+        <Alert showIcon type="error" title={error} />
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col gap-4 bg-slate-100 p-4">
+    <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[1.2fr_0.8fr]">
       {contextHolder}
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1.2fr_0.8fr]">
-        <section className="min-w-0 rounded-md border border-slate-200 bg-white p-4">
-          <Title level={4} className="mb-1">
-            Business knowledge
-          </Title>
-          <Text type="secondary">
-            {filteredEntries.length} of {entries.length} entries the AI agent can answer from
-          </Text>
-
+      <Panel className="min-w-0">
+        <PanelHeader
+          title="Business knowledge"
+          description={`${filteredEntries.length} of ${entries.length} entries the AI agent can answer from`}
+        />
+        <PanelSection>
           <Input.Search
-            className="mt-4"
             value={searchTerm}
             onChange={(event) => setSearchTerm(event.target.value)}
             placeholder="Search entries"
             allowClear
           />
+        </PanelSection>
 
-          <div className="mt-4 flex flex-col gap-3">
-            {filteredEntries.length === 0 ? (
-              <Empty description="No knowledge entries yet" />
+        {filteredEntries.length === 0 ? (
+          <PanelSection>
+            {entries.length === 0 ? (
+              <EmptyState
+                icon={<BookOutlined />}
+                title="No knowledge entries yet"
+                description="Add an FAQ or policy for the agent to answer from."
+              />
             ) : (
-              filteredEntries.map((entry) => (
-                <article key={entry.id} className="rounded-md border border-slate-200 p-3">
-                  <div className="flex items-start justify-between gap-3">
-                    <Text strong>{entry.title}</Text>
-                    <Popconfirm
-                      title="Delete this entry?"
-                      okText="Delete"
-                      onConfirm={() => handleDelete(entry.id)}
-                    >
-                      <Button
-                        type="text"
-                        danger
-                        icon={<DeleteOutlined />}
-                        aria-label={`Delete ${entry.title}`}
-                      />
-                    </Popconfirm>
-                  </div>
-                  <Paragraph className="mb-0 mt-1 whitespace-pre-wrap" type="secondary">
-                    {entry.content}
-                  </Paragraph>
-                </article>
-              ))
+              <EmptyState icon={<BookOutlined />} title="No entries match your search." />
             )}
-          </div>
-        </section>
+          </PanelSection>
+        ) : (
+          filteredEntries.map((entry) => (
+            <PanelSection key={entry.id}>
+              <article>
+                <div className="flex items-start justify-between gap-3">
+                  <h3 className="m-0 min-w-0 break-words text-[13px] font-medium leading-6 text-fg">
+                    {entry.title}
+                  </h3>
+                  <Popconfirm
+                    title="Delete this entry?"
+                    okText="Delete"
+                    onConfirm={() => handleDelete(entry.id)}
+                  >
+                    <Button
+                      type="text"
+                      size="small"
+                      danger
+                      icon={<DeleteOutlined />}
+                      aria-label={`Delete ${entry.title}`}
+                    />
+                  </Popconfirm>
+                </div>
+                <p className="m-0 whitespace-pre-wrap break-words text-[13px] leading-5 text-fg-secondary">
+                  {entry.content}
+                </p>
+              </article>
+            </PanelSection>
+          ))
+        )}
+      </Panel>
 
-        <section className="min-w-0 self-start rounded-md border border-slate-200 bg-white p-4">
-          <Title level={5} className="mb-3">
-            Add entry
-          </Title>
+      <Panel className="min-w-0">
+        <PanelHeader title="Add entry" />
+        <PanelSection>
           <Form form={form} layout="vertical" onFinish={handleCreate}>
             <Form.Item
               label="Title"
@@ -174,8 +183,8 @@ export function KnowledgePage({ dataSource = defaultKnowledgeDataSource }: Knowl
               Add entry
             </Button>
           </Form>
-        </section>
-      </div>
+        </PanelSection>
+      </Panel>
     </div>
   );
 }

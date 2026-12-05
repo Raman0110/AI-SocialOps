@@ -1,9 +1,8 @@
 import { CheckOutlined, PlusOutlined } from "../../../shared/icons";
-import { Alert, Button, Divider, Input, List, Modal, Tag, Typography } from "antd";
+import { Badge } from "../../../shared/ui";
+import { Alert, Button, Divider, Input, Modal } from "antd";
 import { useState } from "react";
 import type { AuthOrganization } from "../types/auth";
-
-const { Text } = Typography;
 
 interface WorkspaceModalProps {
   open: boolean;
@@ -56,35 +55,28 @@ export function WorkspaceModal({
 
   return (
     <Modal title="Switch workspace" open={open} onCancel={onClose} footer={null}>
-      <List
-        dataSource={memberships}
-        renderItem={(membership) => {
-          const active = membership.id === currentOrganizationId;
-          return (
-            <List.Item
-              actions={[
-                active ? (
-                  <Tag key="active" color="blue" icon={<CheckOutlined />}>Current</Tag>
-                ) : (
-                  <Button
-                    key="switch"
-                    size="small"
-                    loading={switchingId === membership.id}
-                    onClick={() => void handleSwitch(membership.id)}
-                  >
-                    Switch
-                  </Button>
-                ),
-              ]}
-            >
-              <List.Item.Meta
-                title={membership.name}
-                description={<Text type="secondary">{membership.role}</Text>}
-              />
-            </List.Item>
-          );
-        }}
-      />
+      <ul className="m-0 list-none divide-y divide-line p-0">
+        {memberships.map((membership) => (
+          <li key={membership.id} className="flex items-center justify-between gap-3 py-2.5">
+            <div className="min-w-0">
+              <span className="block truncate text-[13px] font-medium text-fg">{membership.name}</span>
+              <span className="block text-xs text-fg-muted">{membership.role}</span>
+            </div>
+            {membership.id === currentOrganizationId ? (
+              <Badge tone="info" icon={<CheckOutlined />}>Current</Badge>
+            ) : (
+              <Button
+                size="small"
+                aria-label={`Switch to ${membership.name}`}
+                loading={switchingId === membership.id}
+                onClick={() => void handleSwitch(membership.id)}
+              >
+                Switch
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
       <Divider>Create a workspace</Divider>
       {error ? <Alert type="error" showIcon message={error} style={{ marginBottom: 12 }} /> : null}
       <div style={{ display: "flex", gap: 8 }}>

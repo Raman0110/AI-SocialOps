@@ -327,6 +327,9 @@ button:disabled,
 .data-table .ant-table table {
   min-width: 640px;
 }
+.data-table-static .ant-table-wrapper .ant-table-tbody > tr.ant-table-row {
+  cursor: default;
+}
 
 /* Tables: inset header, hairline rows, hover and selected states */
 .ant-table-wrapper .ant-table {

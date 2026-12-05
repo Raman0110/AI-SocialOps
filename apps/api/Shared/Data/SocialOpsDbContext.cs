@@ -20,6 +20,7 @@ public class SocialOpsDbContext : DbContext
     public DbSet<SocialAccount> SocialAccounts => Set<SocialAccount>();
     public DbSet<Conversation> Conversations => Set<Conversation>();
     public DbSet<Message> Messages => Set<Message>();
+    public DbSet<InternalNote> InternalNotes => Set<InternalNote>();
     public DbSet<MessageAnalysis> MessageAnalyses => Set<MessageAnalysis>();
     public DbSet<SupportTicket> SupportTickets => Set<SupportTicket>();
     public DbSet<PendingAgentAction> PendingAgentActions => Set<PendingAgentAction>();

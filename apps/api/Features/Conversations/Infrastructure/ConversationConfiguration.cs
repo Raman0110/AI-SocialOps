@@ -24,5 +24,9 @@ public sealed class ConversationConfiguration: IEntityTypeConfiguration<Conversa
             x.Status,
             x.LastMessageAt
         });
+
+        builder.HasOne(x => x.AssignedToUser)
+            .WithMany()
+            .HasForeignKey(x => x.AssignedToUserId);
     }
 }
