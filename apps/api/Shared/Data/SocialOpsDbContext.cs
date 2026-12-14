@@ -30,6 +30,7 @@ public class SocialOpsDbContext : DbContext
     public DbSet<AgentToolExecution> AgentToolExecutions => Set<AgentToolExecution>();
     public DbSet<User> Users => Set<User>();
     public DbSet<OrganizationMembership> OrganizationMemberships => Set<OrganizationMembership>();
+    public DbSet<OrganizationAuditEvent> OrganizationAuditEvents => Set<OrganizationAuditEvent>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

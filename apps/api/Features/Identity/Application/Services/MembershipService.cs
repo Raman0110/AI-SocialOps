@@ -36,8 +36,17 @@ public sealed class MembershipService
                 x.CreatedAt))
             .ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<OrganizationAuditResponse>> GetAuditAsync(Guid organizationId, CancellationToken cancellationToken) =>
+        await _dbContext.OrganizationAuditEvents.AsNoTracking()
+            .Where(x => x.OrganizationId == organizationId)
+            .OrderByDescending(x => x.CreatedAt)
+            .Take(100)
+            .Select(x => new OrganizationAuditResponse(x.Id, x.EventType, x.Summary, x.Actor.Name, x.CreatedAt))
+            .ToListAsync(cancellationToken);
+
     public async Task<MembershipResponse> CreateAsync(
         Guid organizationId,
+        Guid requesterUserId,
         string requesterRole,
         CreateMembershipRequest request,
         CancellationToken cancellationToken)
@@ -89,6 +98,11 @@ public sealed class MembershipService
         };
 
         _dbContext.OrganizationMemberships.Add(membership);
+        _dbContext.OrganizationAuditEvents.Add(new OrganizationAuditEvent
+        {
+            Id = Guid.NewGuid(), OrganizationId = organizationId, ActorUserId = requesterUserId,
+            EventType = "member_added", Summary = $"Added {user.Name} as {role}.", CreatedAt = DateTime.UtcNow
+        });
         await _dbContext.SaveChangesAsync(cancellationToken);
 
         return Map(membership, user);
@@ -124,12 +138,22 @@ public sealed class MembershipService
             await EnsureAnotherOwnerExistsAsync(organizationId, membership.Id, cancellationToken);
         }
 
+        var previousRole = membership.Role;
         membership.Role = nextRole;
         membership.Version += 1;
 
         if (nextRole == MembershipRole.Viewer)
         {
             await UnassignConversationsAsync(organizationId, membership.UserId, cancellationToken);
+        }
+
+        if (previousRole != nextRole)
+        {
+            _dbContext.OrganizationAuditEvents.Add(new OrganizationAuditEvent
+            {
+                Id = Guid.NewGuid(), OrganizationId = organizationId, ActorUserId = requesterUserId,
+                EventType = "member_role_changed", Summary = $"Changed {membership.User.Name}'s role from {previousRole} to {nextRole}.", CreatedAt = DateTime.UtcNow
+            });
         }
 
         await _dbContext.SaveChangesAsync(cancellationToken);
@@ -145,6 +169,7 @@ public sealed class MembershipService
         CancellationToken cancellationToken)
     {
         var membership = await _dbContext.OrganizationMemberships
+            .Include(x => x.User)
             .SingleOrDefaultAsync(
                 x => x.Id == membershipId && x.OrganizationId == organizationId,
                 cancellationToken)
@@ -163,6 +188,11 @@ public sealed class MembershipService
         }
 
         await UnassignConversationsAsync(organizationId, membership.UserId, cancellationToken);
+        _dbContext.OrganizationAuditEvents.Add(new OrganizationAuditEvent
+        {
+            Id = Guid.NewGuid(), OrganizationId = organizationId, ActorUserId = requesterUserId,
+            EventType = "member_removed", Summary = $"Removed {membership.User.Name} ({membership.Role}).", CreatedAt = DateTime.UtcNow
+        });
         _dbContext.OrganizationMemberships.Remove(membership);
         await _dbContext.SaveChangesAsync(cancellationToken);
     }

@@ -15,3 +15,5 @@ public sealed record CreateMembershipRequest(
     string Role);
 
 public sealed record UpdateMembershipRoleRequest(string Role);
+
+public sealed record OrganizationAuditResponse(Guid Id, string EventType, string Summary, string ActorName, DateTime CreatedAt);
