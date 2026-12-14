@@ -6,9 +6,11 @@ import {
   createMembership,
   deleteMembership,
   getMemberships,
+  getOrganizationAudit,
   updateMembershipRole,
   type CreateMembershipInput,
   type Membership,
+  type OrganizationAuditEvent,
 } from "../../../api/memberships";
 import type { OrganizationRole } from "../../auth/types/auth";
 
@@ -27,6 +29,7 @@ export function OrganizationSettingsPage({
 }: OrganizationSettingsPageProps) {
   const canManage = currentRole === "Owner" || currentRole === "Admin";
   const [members, setMembers] = useState<Membership[]>([]);
+  const [auditEvents, setAuditEvents] = useState<OrganizationAuditEvent[]>([]);
   const [loading, setLoading] = useState(canManage);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -41,7 +44,9 @@ export function OrganizationSettingsPage({
 
     async function load() {
       try {
-        setMembers(await getMemberships());
+        const [currentMembers, events] = await Promise.all([getMemberships(), getOrganizationAudit()]);
+        setMembers(currentMembers);
+        setAuditEvents(events);
       } catch {
         setError("Unable to load organization members.");
       } finally {
@@ -69,6 +74,7 @@ export function OrganizationSettingsPage({
     try {
       const created = await createMembership(values);
       setMembers((current) => [...current, created].sort((a, b) => a.name.localeCompare(b.name)));
+      setAuditEvents(await getOrganizationAudit());
       form.resetFields();
       setModalOpen(false);
       messageApi.success("Member added to the organization.");
@@ -83,6 +89,7 @@ export function OrganizationSettingsPage({
     try {
       const updated = await updateMembershipRole(membership.id, role);
       setMembers((current) => current.map((item) => item.id === updated.id ? updated : item));
+      setAuditEvents(await getOrganizationAudit());
       messageApi.success("Member role updated.");
     } catch {
       messageApi.error("Unable to change this role.");
@@ -93,6 +100,7 @@ export function OrganizationSettingsPage({
     try {
       await deleteMembership(membership.id);
       setMembers((current) => current.filter((item) => item.id !== membership.id));
+      setAuditEvents(await getOrganizationAudit());
       messageApi.success("Member removed.");
     } catch {
       messageApi.error("Unable to remove this membership.");
@@ -167,6 +175,18 @@ export function OrganizationSettingsPage({
               },
             ]}
           />
+        </div>
+      </Panel>
+
+      <Panel className="overflow-hidden">
+        <PanelHeader title="Access activity" description="Recent membership and role changes in this workspace." />
+        <div className="border-t border-line">
+          {auditEvents.length ? auditEvents.map((event) => (
+            <article key={event.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-line px-5 py-3 last:border-b-0">
+              <p className="m-0 text-[13px] text-fg"><span className="font-medium">{event.actorName}</span> {event.summary}</p>
+              <time className="tnum text-xs text-fg-muted" dateTime={event.createdAt}>{new Date(event.createdAt).toLocaleString()}</time>
+            </article>
+          )) : <EmptyState title="No access changes recorded yet." />}
         </div>
       </Panel>
 

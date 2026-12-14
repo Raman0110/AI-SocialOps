@@ -34,12 +34,17 @@ public sealed class MembershipsController : ControllerBase
     {
         var response = await _service.CreateAsync(
             _tenantContext.RequireOrganizationId(),
+            RequireUserId(),
             RequireRole(),
             request,
             cancellationToken);
 
         return Created($"api/memberships/{response.Id}", response);
     }
+
+    [HttpGet("audit")]
+    public async Task<ActionResult<IReadOnlyList<OrganizationAuditResponse>>> GetAudit(CancellationToken cancellationToken) =>
+        Ok(await _service.GetAuditAsync(_tenantContext.RequireOrganizationId(), cancellationToken));
 
     [HttpPatch("{id:guid}/role")]
     public async Task<ActionResult<MembershipResponse>> UpdateRole(

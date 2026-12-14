@@ -17,6 +17,18 @@ export interface CreateMembershipInput {
   role: OrganizationRole;
 }
 
+export interface OrganizationAuditEvent {
+  id: string;
+  eventType: string;
+  summary: string;
+  actorName: string;
+  createdAt: string;
+}
+
+export function getOrganizationAudit(): Promise<OrganizationAuditEvent[]> {
+  return request<OrganizationAuditEvent[]>({ method: "GET", url: "/api/memberships/audit" });
+}
+
 export function getMemberships(): Promise<Membership[]> {
   return request<Membership[]>({ method: "GET", url: "/api/memberships" });
 }
