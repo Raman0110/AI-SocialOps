@@ -161,6 +161,35 @@ namespace SocialOps.Api.Migrations
                     b.ToTable("conversations", (string)null);
                 });
 
+            modelBuilder.Entity("SocialOps.Api.Features.Conversations.Domain.InternalNote", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AuthorUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasMaxLength(5000)
+                        .HasColumnType("character varying(5000)");
+
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AuthorUserId");
+
+                    b.HasIndex("ConversationId", "CreatedAt");
+
+                    b.ToTable("internal_notes", (string)null);
+                });
+
             modelBuilder.Entity("SocialOps.Api.Features.Conversations.Domain.Message", b =>
                 {
                     b.Property<Guid>("Id")
@@ -622,6 +651,25 @@ namespace SocialOps.Api.Migrations
                     b.Navigation("SocialIdentity");
                 });
 
+            modelBuilder.Entity("SocialOps.Api.Features.Conversations.Domain.InternalNote", b =>
+                {
+                    b.HasOne("SocialOps.Api.Features.Identity.Domain.User", "Author")
+                        .WithMany()
+                        .HasForeignKey("AuthorUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SocialOps.Api.Features.Conversations.Domain.Conversation", "Conversation")
+                        .WithMany("InternalNotes")
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Author");
+
+                    b.Navigation("Conversation");
+                });
+
             modelBuilder.Entity("SocialOps.Api.Features.Conversations.Domain.Message", b =>
                 {
                     b.HasOne("SocialOps.Api.Features.Conversations.Domain.Conversation", "Conversation")
@@ -714,6 +762,8 @@ namespace SocialOps.Api.Migrations
 
             modelBuilder.Entity("SocialOps.Api.Features.Conversations.Domain.Conversation", b =>
                 {
+                    b.Navigation("InternalNotes");
+
                     b.Navigation("Messages");
                 });
 

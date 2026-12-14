@@ -18,6 +18,7 @@ import {
 import { AgentActionsPanel } from "./AgentActionPanel";
 import type { AgentActionsState, AgentReplyState, AnalysisState } from "../pages/InboxPage";
 import { ReplyBox } from "./ReplyBox";
+import { ConversationCollaboration } from "./ConversationCollaboration";
 
 type AiPanel = "analysis" | "actions" | null;
 
@@ -34,6 +35,7 @@ interface ConversationDetailsProps {
   onRejectAction: (actionId: string) => Promise<void>;
   agentActionsState: AgentActionsState;
   mutationsEnabled?: boolean;
+  collaborationEnabled?: boolean;
 }
 
 /** Consecutive messages from the same sender are rendered as one group. */
@@ -68,6 +70,7 @@ export function ConversationDetails({
   onRejectAction,
   agentActionsState,
   mutationsEnabled = true,
+  collaborationEnabled = false,
 }: ConversationDetailsProps) {
   const [activeAiPanel, setActiveAiPanel] = useState<AiPanel>(null);
   const [retryingMessageId, setRetryingMessageId] = useState<string | null>(null);
@@ -136,6 +139,15 @@ export function ConversationDetails({
           <StatusBadge status={conversation.status} />
         </div>
       </header>
+
+      {collaborationEnabled && (
+        <ConversationCollaboration
+          conversationId={conversation.id}
+          assignedToUserId={conversation.assignedToUserId}
+          assignedToName={conversation.assignedToName}
+          onChanged={() => undefined}
+        />
+      )}
 
       <div className="relative flex min-h-0 flex-1">
         {/* Thread + composer: only the message list scrolls */}

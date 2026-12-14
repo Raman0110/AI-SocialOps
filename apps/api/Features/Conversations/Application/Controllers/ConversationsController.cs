@@ -27,6 +27,7 @@ public sealed class ConversationsController : ControllerBase
     private readonly SuggestReplyService _suggestReplyService;
     private readonly GenerateAgentReplyService _generateAgentReplyService;
     private readonly ConversationAssignmentService _assignmentService;
+    private readonly InternalNoteService _internalNoteService;
     private readonly ITenantContext _tenantContext;
 
     public ConversationsController(
@@ -38,6 +39,7 @@ public sealed class ConversationsController : ControllerBase
         SuggestReplyService suggestReplyService,
         GenerateAgentReplyService generateAgentReplyService,
         ConversationAssignmentService assignmentService,
+        InternalNoteService internalNoteService,
         ITenantContext tenantContext
         )
     {
@@ -49,6 +51,7 @@ public sealed class ConversationsController : ControllerBase
         _suggestReplyService = suggestReplyService;
         _generateAgentReplyService = generateAgentReplyService;
         _assignmentService = assignmentService;
+        _internalNoteService = internalNoteService;
         _tenantContext = tenantContext;
     }
 
@@ -179,6 +182,25 @@ public sealed class ConversationsController : ControllerBase
             cancellationToken);
 
         return Ok(response);
+    }
+
+    [HttpGet("{conversationId:guid}/notes")]
+    public async Task<ActionResult<IReadOnlyList<InternalNoteResponse>>> GetInternalNotes(Guid conversationId, CancellationToken cancellationToken)
+    {
+        var conversation = await RequireConversationAccess(conversationId, cancellationToken);
+        if (conversation is null) return NotFound();
+        return Ok(await _internalNoteService.GetAsync(conversation.OrganizationId, conversationId, cancellationToken));
+    }
+
+    [HttpPost("{conversationId:guid}/notes")]
+    [Authorize(Policy = SocialOpsPolicies.TenantOperator)]
+    public async Task<ActionResult<InternalNoteResponse>> AddInternalNote(Guid conversationId, [FromBody] CreateInternalNoteRequest request, CancellationToken cancellationToken)
+    {
+        var conversation = await RequireConversationAccess(conversationId, cancellationToken);
+        if (conversation is null) return NotFound();
+        var authorId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var note = await _internalNoteService.AddAsync(conversation.OrganizationId, conversationId, authorId, request.Content, cancellationToken);
+        return CreatedAtAction(nameof(GetInternalNotes), new { conversationId }, note);
     }
 
     [HttpGet("{id:guid}")]

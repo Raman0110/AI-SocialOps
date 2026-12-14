@@ -368,6 +368,7 @@ export function InboxPage({
           onApproveAction={handleApproveAction}
           onRejectAction={handleRejectAction}
           agentActionsState={agentActionsState}
+          collaborationEnabled={!isMockMode}
         />
       </main>
     );
