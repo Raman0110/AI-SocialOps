@@ -20,3 +20,16 @@ export function getInternalNotes(conversationId: string): Promise<InternalNote[]
 export function addInternalNote(conversationId: string, content: string): Promise<InternalNote> {
   return request({ method: "POST", url: `/api/conversations/${conversationId}/notes`, data: { content } });
 }
+
+export interface ConversationAuditEvent {
+  id: string;
+  eventType: string;
+  summary: string;
+  actorUserId: string;
+  actorName: string;
+  createdAt: string;
+}
+
+export function getConversationActivity(conversationId: string): Promise<ConversationAuditEvent[]> {
+  return request({ method: "GET", url: `/api/conversations/${conversationId}/activity` });
+}

@@ -33,6 +33,11 @@ public sealed class InternalNoteService(SocialOpsDbContext db)
 
         var note = new InternalNote { Id = Guid.NewGuid(), ConversationId = conversationId, AuthorUserId = authorId, Content = trimmed };
         db.InternalNotes.Add(note);
+        db.ConversationAuditEvents.Add(new ConversationAuditEvent
+        {
+            Id = Guid.NewGuid(), OrganizationId = organizationId, ConversationId = conversationId,
+            ActorUserId = authorId, EventType = "internal_note_added", Summary = "Added an internal note.", CreatedAt = DateTime.UtcNow
+        });
         await db.SaveChangesAsync(ct);
         var name = await db.Users.Where(x => x.Id == authorId).Select(x => x.Name).SingleAsync(ct);
         return new InternalNoteResponse(note.Id, conversationId, authorId, name, trimmed, note.CreatedAt);

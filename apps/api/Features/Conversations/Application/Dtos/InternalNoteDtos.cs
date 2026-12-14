@@ -9,3 +9,5 @@ public sealed record InternalNoteResponse(
     string AuthorName,
     string Content,
     DateTime CreatedAt);
+
+public sealed record ConversationAuditResponse(Guid Id, string EventType, string Summary, Guid ActorUserId, string ActorName, DateTime CreatedAt);

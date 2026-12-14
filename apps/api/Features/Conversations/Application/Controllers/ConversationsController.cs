@@ -28,6 +28,7 @@ public sealed class ConversationsController : ControllerBase
     private readonly GenerateAgentReplyService _generateAgentReplyService;
     private readonly ConversationAssignmentService _assignmentService;
     private readonly InternalNoteService _internalNoteService;
+    private readonly ConversationAuditService _auditService;
     private readonly ITenantContext _tenantContext;
 
     public ConversationsController(
@@ -40,6 +41,7 @@ public sealed class ConversationsController : ControllerBase
         GenerateAgentReplyService generateAgentReplyService,
         ConversationAssignmentService assignmentService,
         InternalNoteService internalNoteService,
+        ConversationAuditService auditService,
         ITenantContext tenantContext
         )
     {
@@ -52,6 +54,7 @@ public sealed class ConversationsController : ControllerBase
         _generateAgentReplyService = generateAgentReplyService;
         _assignmentService = assignmentService;
         _internalNoteService = internalNoteService;
+        _auditService = auditService;
         _tenantContext = tenantContext;
     }
 
@@ -161,6 +164,7 @@ public sealed class ConversationsController : ControllerBase
             conversation.OrganizationId,
             conversationId,
             request.UserId,
+            CurrentMemberUserId() ?? throw new UnauthorizedAccessException(),
             cancellationToken);
 
         return Ok(response);
@@ -179,6 +183,7 @@ public sealed class ConversationsController : ControllerBase
         var response = await _assignmentService.UnassignAsync(
             conversation.OrganizationId,
             conversationId,
+            CurrentMemberUserId() ?? throw new UnauthorizedAccessException(),
             cancellationToken);
 
         return Ok(response);
@@ -190,6 +195,14 @@ public sealed class ConversationsController : ControllerBase
         var conversation = await RequireConversationAccess(conversationId, cancellationToken);
         if (conversation is null) return NotFound();
         return Ok(await _internalNoteService.GetAsync(conversation.OrganizationId, conversationId, cancellationToken));
+    }
+
+    [HttpGet("{conversationId:guid}/activity")]
+    public async Task<ActionResult<IReadOnlyList<ConversationAuditResponse>>> GetActivity(Guid conversationId, CancellationToken cancellationToken)
+    {
+        var conversation = await RequireConversationAccess(conversationId, cancellationToken);
+        if (conversation is null) return NotFound();
+        return Ok(await _auditService.GetAsync(conversation.OrganizationId, conversationId, cancellationToken));
     }
 
     [HttpPost("{conversationId:guid}/notes")]
