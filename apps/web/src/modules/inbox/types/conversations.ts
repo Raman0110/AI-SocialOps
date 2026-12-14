@@ -53,6 +53,8 @@ export interface InboxConversation {
   status: ConversationStatus;
   lastMessage: string | null;
   lastMessageAt: string | null;
+  assignedToUserId?: string | null;
+  assignedToName?: string | null;
 }
 
 export interface ConversationMessage {
@@ -74,6 +76,23 @@ export interface ConversationDetails {
   socialAccountName: string;
   status: ConversationStatus;
   messages: ConversationMessage[];
+  assignedToUserId?: string | null;
+  assignedToName?: string | null;
+}
+
+export interface InternalNote {
+  id: string;
+  conversationId: string;
+  authorUserId: string;
+  authorName: string;
+  content: string;
+  createdAt: string;
+}
+
+export interface AssignableMember {
+  userId: string;
+  name: string;
+  role: string;
 }
 
 export interface MessageAnalysis {

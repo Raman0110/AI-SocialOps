@@ -1,0 +1,22 @@
+import type { AssignableMember, InternalNote } from "../modules/inbox/types/conversations";
+import { request } from "./client";
+
+export function getAssignableMembers(): Promise<AssignableMember[]> {
+  return request({ method: "GET", url: "/api/conversations/assignees" });
+}
+
+export function assignConversation(conversationId: string, userId: string): Promise<void> {
+  return request({ method: "PUT", url: `/api/conversations/${conversationId}/assignee`, data: { userId } });
+}
+
+export function unassignConversation(conversationId: string): Promise<void> {
+  return request({ method: "DELETE", url: `/api/conversations/${conversationId}/assignee` });
+}
+
+export function getInternalNotes(conversationId: string): Promise<InternalNote[]> {
+  return request({ method: "GET", url: `/api/conversations/${conversationId}/notes` });
+}
+
+export function addInternalNote(conversationId: string, content: string): Promise<InternalNote> {
+  return request({ method: "POST", url: `/api/conversations/${conversationId}/notes`, data: { content } });
+}
