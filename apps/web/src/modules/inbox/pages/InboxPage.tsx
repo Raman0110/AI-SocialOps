@@ -104,6 +104,7 @@ export function InboxPage({
   const [searchTerm, setSearchTerm] = useState("");
   const [platformFilter, setPlatformFilter] = useState<SocialPlatform | "All">("All");
   const [statusFilter, setStatusFilter] = useState<ConversationStatus | "All">("All");
+  const [assigneeFilter, setAssigneeFilter] = useState<"all" | "me" | "unassigned">("all");
   const isMockMode = dataSource.mode === "mock";
 
   const filteredConversations = conversations.filter((conversation) => {
@@ -127,7 +128,7 @@ export function InboxPage({
         setLoading(true);
 
         setError(null);
-        const result = await dataSource.getInbox(organizationId);
+        const result = await dataSource.getInbox(organizationId, assigneeFilter === "all" ? undefined : assigneeFilter);
 
         setConversations(result);
 
@@ -139,7 +140,7 @@ export function InboxPage({
     }
 
     loadInbox();
-  }, [dataSource, organizationId]);
+  }, [dataSource, organizationId, assigneeFilter]);
 
   async function handleSelectConversation(conversationId: string) {
     try {
@@ -386,6 +387,17 @@ export function InboxPage({
         />
 
         <div className="grid grid-cols-2 gap-2 sm:flex">
+          <Select
+            className="min-w-36"
+            aria-label="Filter by assignee"
+            value={assigneeFilter}
+            onChange={setAssigneeFilter}
+            options={[
+              { value: "all", label: "All assignments" },
+              { value: "me", label: "Assigned to me" },
+              { value: "unassigned", label: "Unassigned" },
+            ]}
+          />
           <Select
             className="min-w-36"
             aria-label="Filter by platform"

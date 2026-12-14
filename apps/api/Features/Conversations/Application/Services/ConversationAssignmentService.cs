@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using SocialOps.Api.Features.Conversations.Application.Dtos;
+using SocialOps.Api.Features.Conversations.Domain;
 using SocialOps.Api.Features.Identity.Domain;
 using SocialOps.Api.Shared.Data;
 using SocialOps.Api.Shared.Exceptions;
@@ -27,6 +28,7 @@ public sealed class ConversationAssignmentService
         Guid organizationId,
         Guid conversationId,
         Guid userId,
+        Guid actorUserId,
         CancellationToken cancellationToken)
     {
         // One message for every ineligible case, so it does not reveal users of other workspaces.
@@ -37,7 +39,7 @@ public sealed class ConversationAssignmentService
             ?? throw new BusinessRuleException(
                 "The assignee must be an active member of this workspace who can handle conversations.");
 
-        await SetAssigneeAsync(organizationId, conversationId, userId, cancellationToken);
+        await SetAssigneeAsync(organizationId, conversationId, userId, actorUserId, assigneeName, cancellationToken);
 
         return new ConversationAssignmentResponse(conversationId, userId, assigneeName);
     }
@@ -45,9 +47,10 @@ public sealed class ConversationAssignmentService
     public async Task<ConversationAssignmentResponse> UnassignAsync(
         Guid organizationId,
         Guid conversationId,
+        Guid actorUserId,
         CancellationToken cancellationToken)
     {
-        await SetAssigneeAsync(organizationId, conversationId, null, cancellationToken);
+        await SetAssigneeAsync(organizationId, conversationId, null, actorUserId, null, cancellationToken);
 
         return new ConversationAssignmentResponse(conversationId, null, null);
     }
@@ -63,6 +66,8 @@ public sealed class ConversationAssignmentService
         Guid organizationId,
         Guid conversationId,
         Guid? userId,
+        Guid actorUserId,
+        string? assigneeName,
         CancellationToken cancellationToken)
     {
         var conversation = await _dbContext.Conversations
@@ -72,6 +77,16 @@ public sealed class ConversationAssignmentService
             ?? throw new ResourceNotFoundException("Conversation was not found.");
 
         conversation.AssignedToUserId = userId;
+        _dbContext.ConversationAuditEvents.Add(new ConversationAuditEvent
+        {
+            Id = Guid.NewGuid(),
+            OrganizationId = organizationId,
+            ConversationId = conversationId,
+            ActorUserId = actorUserId,
+            EventType = "assignment_changed",
+            Summary = userId.HasValue ? $"Assigned conversation to {assigneeName}." : "Removed conversation assignment.",
+            CreatedAt = DateTime.UtcNow
+        });
         await _dbContext.SaveChangesAsync(cancellationToken);
     }
 }

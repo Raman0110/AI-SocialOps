@@ -218,6 +218,7 @@ public static class ApiServiceCollectionExtensions
         services.AddScoped<ConversationsService>();
         services.AddScoped<ConversationAssignmentService>();
         services.AddScoped<InternalNoteService>();
+        services.AddScoped<ConversationAuditService>();
         services.AddScoped<MessageService>();
         services.AddScoped<OrganizationService>();
         services.AddScoped<CustomerService>();

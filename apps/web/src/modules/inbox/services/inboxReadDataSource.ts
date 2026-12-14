@@ -5,7 +5,7 @@ import type { ConversationDetails, InboxConversation } from "../types/conversati
 
 export interface InboxReadDataSource {
   mode: "api" | "mock";
-  getInbox: (organizationId: string) => Promise<InboxConversation[]>;
+  getInbox: (organizationId: string, assignee?: string) => Promise<InboxConversation[]>;
   getConversation: (conversationId: string) => Promise<ConversationDetails>;
 }
 
@@ -17,7 +17,12 @@ export const apiInboxReadDataSource: InboxReadDataSource = {
 
 export const mockInboxReadDataSource: InboxReadDataSource = {
   mode: "mock",
-  getInbox: () => getMockInbox(),
+  getInbox: async (_organizationId, assignee) => {
+    const conversations = await getMockInbox();
+    if (assignee === "unassigned") return conversations.filter((item) => !item.assignedToUserId);
+    if (assignee === "me") return conversations.filter((item) => Boolean(item.assignedToUserId));
+    return conversations;
+  },
   getConversation: getMockConversation,
 };
 

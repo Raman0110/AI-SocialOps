@@ -8,11 +8,11 @@ import type {
 } from "../types/conversations";
 import { request } from "./client";
 
-export async function getInbox(organizationId: string): Promise<InboxConversation[]> {
+export async function getInbox(organizationId: string, assignee?: string): Promise<InboxConversation[]> {
   return request<InboxConversation[]>({
     method: "GET",
     url: "/api/conversations",
-    params: { organizationId },
+    params: { organizationId, assignee },
   });
 }
 

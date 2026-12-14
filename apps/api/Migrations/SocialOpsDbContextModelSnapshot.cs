@@ -161,6 +161,45 @@ namespace SocialOps.Api.Migrations
                     b.ToTable("conversations", (string)null);
                 });
 
+            modelBuilder.Entity("SocialOps.Api.Features.Conversations.Domain.ConversationAuditEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActorUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("EventType")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Summary")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorUserId");
+
+                    b.HasIndex("ConversationId");
+
+                    b.HasIndex("OrganizationId", "ConversationId", "CreatedAt");
+
+                    b.ToTable("conversation_audit_events", (string)null);
+                });
+
             modelBuilder.Entity("SocialOps.Api.Features.Conversations.Domain.InternalNote", b =>
                 {
                     b.Property<Guid>("Id")
@@ -649,6 +688,33 @@ namespace SocialOps.Api.Migrations
                     b.Navigation("SocialAccount");
 
                     b.Navigation("SocialIdentity");
+                });
+
+            modelBuilder.Entity("SocialOps.Api.Features.Conversations.Domain.ConversationAuditEvent", b =>
+                {
+                    b.HasOne("SocialOps.Api.Features.Identity.Domain.User", "Actor")
+                        .WithMany()
+                        .HasForeignKey("ActorUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SocialOps.Api.Features.Conversations.Domain.Conversation", "Conversation")
+                        .WithMany()
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SocialOps.Api.Features.Organizations.Domain.Organization", "Organization")
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Actor");
+
+                    b.Navigation("Conversation");
+
+                    b.Navigation("Organization");
                 });
 
             modelBuilder.Entity("SocialOps.Api.Features.Conversations.Domain.InternalNote", b =>
