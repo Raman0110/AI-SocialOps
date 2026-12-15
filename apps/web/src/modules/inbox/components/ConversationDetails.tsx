@@ -1,11 +1,11 @@
-import { Alert, Button } from "antd";
+import { Alert, Button, Select, message } from "antd";
 import {
   ArrowLeftOutlined,
   BulbOutlined,
   CloseOutlined,
   RobotOutlined,
 } from "../../../shared/icons";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { PlatformBadge, Skeleton, StatusBadge } from "../../../shared/ui";
 import type { ConversationDetails as ConversationDetailsType } from "../types/conversations";
 import type { ConversationMessage } from "../types/conversations";
@@ -19,6 +19,7 @@ import { AgentActionsPanel } from "./AgentActionPanel";
 import type { AgentActionsState, AgentReplyState, AnalysisState } from "../pages/InboxPage";
 import { ReplyBox } from "./ReplyBox";
 import { ConversationCollaboration } from "./ConversationCollaboration";
+import { updateConversationStatus } from "../../../api/conversations";
 
 type AiPanel = "analysis" | "actions" | null;
 
@@ -75,6 +76,12 @@ export function ConversationDetails({
   const [activeAiPanel, setActiveAiPanel] = useState<AiPanel>(null);
   const [retryingMessageId, setRetryingMessageId] = useState<string | null>(null);
   const [retryError, setRetryError] = useState<{ messageId: string; text: string } | null>(null);
+  const [status, setStatus] = useState(conversation?.status ?? "Open");
+  const [activityVersion, setActivityVersion] = useState(0);
+
+  useEffect(() => {
+    if (conversation) setStatus(conversation.status);
+  }, [conversation?.id, conversation?.status]);
 
   async function handleRetry(messageId: string) {
     if (!onRetryMessage || retryingMessageId) {
@@ -136,7 +143,27 @@ export function ConversationDetails({
               {conversation.username} · Company account: {conversation.socialAccountName}
             </p>
           </div>
-          <StatusBadge status={conversation.status} />
+          {collaborationEnabled ? (
+            <Select
+              aria-label="Conversation status"
+              size="small"
+              className="w-32"
+              value={status}
+              options={["Open", "Pending", "Resolved", "Escalated"].map((value) => ({ value, label: value }))}
+              onChange={async (nextStatus) => {
+                const previous = status;
+                setStatus(nextStatus);
+                try {
+                  await updateConversationStatus(conversation.id, nextStatus);
+                  setActivityVersion((version) => version + 1);
+                  message.success(`Conversation marked ${nextStatus.toLowerCase()}.`);
+                } catch {
+                  setStatus(previous);
+                  message.error("Unable to update conversation status.");
+                }
+              }}
+            />
+          ) : <StatusBadge status={status} />}
         </div>
       </header>
 
@@ -146,6 +173,7 @@ export function ConversationDetails({
           assignedToUserId={conversation.assignedToUserId}
           assignedToName={conversation.assignedToName}
           onChanged={() => undefined}
+          activityVersion={activityVersion}
         />
       )}
 

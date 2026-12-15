@@ -4,8 +4,8 @@ import { addInternalNote, assignConversation, getAssignableMembers, getConversat
 import type { ConversationAuditEvent } from "../../../api/conversationWork";
 import type { AssignableMember, InternalNote } from "../types/conversations";
 
-export function ConversationCollaboration({ conversationId, assignedToUserId, assignedToName, onChanged }: {
-  conversationId: string; assignedToUserId?: string | null; assignedToName?: string | null; onChanged: () => void;
+export function ConversationCollaboration({ conversationId, assignedToUserId, assignedToName, onChanged, activityVersion = 0 }: {
+  conversationId: string; assignedToUserId?: string | null; assignedToName?: string | null; onChanged: () => void; activityVersion?: number;
 }) {
   const [members, setMembers] = useState<AssignableMember[]>([]);
   const [notes, setNotes] = useState<InternalNote[]>([]);
@@ -19,7 +19,7 @@ export function ConversationCollaboration({ conversationId, assignedToUserId, as
     void Promise.all([getAssignableMembers(), getInternalNotes(conversationId), getConversationActivity(conversationId)])
       .then(([people, existingNotes, events]) => { setMembers(people); setNotes(existingNotes); setActivity(events); })
       .catch(() => message.error("Unable to load conversation collaboration details."));
-  }, [conversationId]);
+  }, [conversationId, activityVersion]);
 
   const saveNote = async () => {
     if (!draft.trim()) return;
