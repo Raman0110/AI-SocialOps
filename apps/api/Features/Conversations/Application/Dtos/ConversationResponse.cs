@@ -14,6 +14,10 @@ public sealed record CreateConversationResponse(
     DateTime CreatedAt
 );
 
+public sealed record UpdateConversationStatusRequest(ConversationStatus Status);
+
+public sealed record ConversationStatusResponse(Guid ConversationId, ConversationStatus Status);
+
 public sealed record GetConversationResponse(
     Guid Id,
     Guid OrganizationId,

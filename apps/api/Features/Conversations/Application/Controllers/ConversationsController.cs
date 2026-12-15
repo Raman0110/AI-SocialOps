@@ -29,6 +29,7 @@ public sealed class ConversationsController : ControllerBase
     private readonly ConversationAssignmentService _assignmentService;
     private readonly InternalNoteService _internalNoteService;
     private readonly ConversationAuditService _auditService;
+    private readonly ConversationStatusService _statusService;
     private readonly ITenantContext _tenantContext;
 
     public ConversationsController(
@@ -42,6 +43,7 @@ public sealed class ConversationsController : ControllerBase
         ConversationAssignmentService assignmentService,
         InternalNoteService internalNoteService,
         ConversationAuditService auditService,
+        ConversationStatusService statusService,
         ITenantContext tenantContext
         )
     {
@@ -55,6 +57,7 @@ public sealed class ConversationsController : ControllerBase
         _assignmentService = assignmentService;
         _internalNoteService = internalNoteService;
         _auditService = auditService;
+        _statusService = statusService;
         _tenantContext = tenantContext;
     }
 
@@ -203,6 +206,16 @@ public sealed class ConversationsController : ControllerBase
         var conversation = await RequireConversationAccess(conversationId, cancellationToken);
         if (conversation is null) return NotFound();
         return Ok(await _auditService.GetAsync(conversation.OrganizationId, conversationId, cancellationToken));
+    }
+
+    [HttpPatch("{conversationId:guid}/status")]
+    [Authorize(Policy = SocialOpsPolicies.TenantOperator)]
+    public async Task<ActionResult<ConversationStatusResponse>> UpdateStatus(Guid conversationId, [FromBody] UpdateConversationStatusRequest request, CancellationToken cancellationToken)
+    {
+        var conversation = await RequireConversationAccess(conversationId, cancellationToken);
+        if (conversation is null) return NotFound();
+        var actorId = CurrentMemberUserId() ?? throw new UnauthorizedAccessException();
+        return Ok(await _statusService.UpdateAsync(conversation.OrganizationId, conversationId, actorId, request.Status, cancellationToken));
     }
 
     [HttpPost("{conversationId:guid}/notes")]

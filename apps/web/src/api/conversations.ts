@@ -23,6 +23,10 @@ export async function getConversation(conversationId: string): Promise<Conversat
   });
 }
 
+export async function updateConversationStatus(conversationId: string, status: ConversationDetails["status"]): Promise<void> {
+  await request<void>({ method: "PATCH", url: `/api/conversations/${conversationId}/status`, data: { status } });
+}
+
 interface AddMessageRequest {
   direction: MessageDirection;
   senderType: MessageSenderType;
