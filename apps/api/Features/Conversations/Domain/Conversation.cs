@@ -21,6 +21,8 @@ public class Conversation
 
     public ConversationStatus Status { get; set; } = ConversationStatus.Open;
 
+    public ConversationPriority Priority { get; set; } = ConversationPriority.Normal;
+
     public string? ExternalConversationId { get; set; }
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

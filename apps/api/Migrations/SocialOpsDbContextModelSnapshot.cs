@@ -133,6 +133,13 @@ namespace SocialOps.Api.Migrations
                     b.Property<Guid>("OrganizationId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Priority")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasDefaultValue("Normal");
+
                     b.Property<Guid>("SocialAccountId")
                         .HasColumnType("uuid");
 

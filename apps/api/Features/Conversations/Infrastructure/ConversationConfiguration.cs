@@ -18,6 +18,8 @@ public sealed class ConversationConfiguration: IEntityTypeConfiguration<Conversa
         builder.Property(x => x.ExternalConversationId)
             .HasMaxLength(200);
 
+        builder.Property(x => x.Priority).HasConversion<string>().HasMaxLength(30).HasDefaultValue(ConversationPriority.Normal).IsRequired();
+
         builder.HasIndex(x => new
         {
             x.OrganizationId,

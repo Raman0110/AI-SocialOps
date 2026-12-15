@@ -11,6 +11,8 @@ export type ConversationStatus =
   | "Resolved"
   | "Escalated";
 
+export type ConversationPriority = "Low" | "Normal" | "High" | "Urgent";
+
 export const MessageDirection = {
   Inbound: "Inbound",
   Outbound: "Outbound",
@@ -55,6 +57,7 @@ export interface InboxConversation {
   lastMessageAt: string | null;
   assignedToUserId?: string | null;
   assignedToName?: string | null;
+  priority?: ConversationPriority;
 }
 
 export interface ConversationMessage {
@@ -78,6 +81,7 @@ export interface ConversationDetails {
   messages: ConversationMessage[];
   assignedToUserId?: string | null;
   assignedToName?: string | null;
+  priority?: ConversationPriority;
 }
 
 export interface InternalNote {

@@ -8,6 +8,7 @@ using SocialOps.Api.Features.Conversations.Application.Dtos.SuggestReply;
 using SocialOps.Api.Features.Conversations.Application.Dtos;
 using SocialOps.Api.Features.Conversations.Application.Services;
 using SocialOps.Api.Features.Conversations.Application.GenerateAgentReply;
+using SocialOps.Api.Features.Conversations.Domain;
 using SocialOps.Api.Shared.Auth;
 using SocialOps.Api.Shared.Tenancy;
 
@@ -216,6 +217,16 @@ public sealed class ConversationsController : ControllerBase
         if (conversation is null) return NotFound();
         var actorId = CurrentMemberUserId() ?? throw new UnauthorizedAccessException();
         return Ok(await _statusService.UpdateAsync(conversation.OrganizationId, conversationId, actorId, request.Status, cancellationToken));
+    }
+
+    [HttpPatch("{conversationId:guid}/priority")]
+    [Authorize(Policy = SocialOpsPolicies.TenantOperator)]
+    public async Task<ActionResult<ConversationPriority>> UpdatePriority(Guid conversationId, [FromBody] UpdateConversationPriorityRequest request, CancellationToken cancellationToken)
+    {
+        var conversation = await RequireConversationAccess(conversationId, cancellationToken);
+        if (conversation is null) return NotFound();
+        var actorId = CurrentMemberUserId() ?? throw new UnauthorizedAccessException();
+        return Ok(await _statusService.UpdatePriorityAsync(conversation.OrganizationId, conversationId, actorId, request.Priority, cancellationToken));
     }
 
     [HttpPost("{conversationId:guid}/notes")]
