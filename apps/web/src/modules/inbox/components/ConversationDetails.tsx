@@ -19,7 +19,8 @@ import { AgentActionsPanel } from "./AgentActionPanel";
 import type { AgentActionsState, AgentReplyState, AnalysisState } from "../pages/InboxPage";
 import { ReplyBox } from "./ReplyBox";
 import { ConversationCollaboration } from "./ConversationCollaboration";
-import { updateConversationStatus } from "../../../api/conversations";
+import { updateConversationPriority, updateConversationStatus } from "../../../api/conversations";
+import type { ConversationPriority } from "../types/conversations";
 
 type AiPanel = "analysis" | "actions" | null;
 
@@ -77,11 +78,15 @@ export function ConversationDetails({
   const [retryingMessageId, setRetryingMessageId] = useState<string | null>(null);
   const [retryError, setRetryError] = useState<{ messageId: string; text: string } | null>(null);
   const [status, setStatus] = useState(conversation?.status ?? "Open");
+  const [priority, setPriority] = useState<ConversationPriority>(conversation?.priority ?? "Normal");
   const [activityVersion, setActivityVersion] = useState(0);
 
   useEffect(() => {
-    if (conversation) setStatus(conversation.status);
-  }, [conversation?.id, conversation?.status]);
+    if (conversation) {
+      setStatus(conversation.status);
+      setPriority(conversation.priority ?? "Normal");
+    }
+  }, [conversation?.id, conversation?.status, conversation?.priority]);
 
   async function handleRetry(messageId: string) {
     if (!onRetryMessage || retryingMessageId) {
@@ -144,25 +149,26 @@ export function ConversationDetails({
             </p>
           </div>
           {collaborationEnabled ? (
-            <Select
-              aria-label="Conversation status"
-              size="small"
-              className="w-32"
-              value={status}
-              options={["Open", "Pending", "Resolved", "Escalated"].map((value) => ({ value, label: value }))}
-              onChange={async (nextStatus) => {
-                const previous = status;
-                setStatus(nextStatus);
-                try {
-                  await updateConversationStatus(conversation.id, nextStatus);
-                  setActivityVersion((version) => version + 1);
-                  message.success(`Conversation marked ${nextStatus.toLowerCase()}.`);
-                } catch {
-                  setStatus(previous);
-                  message.error("Unable to update conversation status.");
-                }
-              }}
-            />
+            <div className="flex gap-2">
+              <Select
+                aria-label="Conversation status" size="small" className="w-32" value={status}
+                options={["Open", "Pending", "Resolved", "Escalated"].map((value) => ({ value, label: value }))}
+                onChange={async (nextStatus) => {
+                  const previous = status; setStatus(nextStatus);
+                  try { await updateConversationStatus(conversation.id, nextStatus); setActivityVersion((version) => version + 1); message.success(`Conversation marked ${nextStatus.toLowerCase()}.`); }
+                  catch { setStatus(previous); message.error("Unable to update conversation status."); }
+                }}
+              />
+              <Select
+                aria-label="Conversation priority" size="small" className="w-28" value={priority}
+                options={["Low", "Normal", "High", "Urgent"].map((value) => ({ value, label: value }))}
+                onChange={async (nextPriority: ConversationPriority) => {
+                  const previous = priority; setPriority(nextPriority);
+                  try { await updateConversationPriority(conversation.id, nextPriority); setActivityVersion((version) => version + 1); message.success(`Priority set to ${nextPriority.toLowerCase()}.`); }
+                  catch { setPriority(previous); message.error("Unable to update priority."); }
+                }}
+              />
+            </div>
           ) : <StatusBadge status={status} />}
         </div>
       </header>

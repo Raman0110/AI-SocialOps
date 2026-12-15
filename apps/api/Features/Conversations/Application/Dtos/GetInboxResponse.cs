@@ -13,5 +13,6 @@ public sealed record GetInboxResponse(
     string? LastMessage,
     DateTime? LastMessageAt,
     Guid? AssignedToUserId,
-    string? AssignedToName
+    string? AssignedToName,
+    ConversationPriority Priority
 );

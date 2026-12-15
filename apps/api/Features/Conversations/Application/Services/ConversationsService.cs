@@ -132,7 +132,8 @@ namespace SocialOps.Api.Features.Conversations.Application.Services
                         lastMessage?.Content,
                         lastMessage?.SentAt,
                         conversation.AssignedToUserId,
-                        conversation.AssignedToUser?.Name
+                        conversation.AssignedToUser?.Name,
+                        conversation.Priority
                     );
                 })
                 .ToList();
@@ -171,7 +172,8 @@ namespace SocialOps.Api.Features.Conversations.Application.Services
                 conversation.Status,
                 messages,
                 conversation.AssignedToUserId,
-                conversation.AssignedToUser?.Name
+                conversation.AssignedToUser?.Name,
+                conversation.Priority
             );
         }
 

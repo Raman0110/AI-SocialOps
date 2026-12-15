@@ -5,6 +5,7 @@ import type {
   MessageAnalysis,
   MessageDirection,
   MessageSenderType,
+  ConversationPriority,
 } from "../types/conversations";
 import { request } from "./client";
 
@@ -25,6 +26,10 @@ export async function getConversation(conversationId: string): Promise<Conversat
 
 export async function updateConversationStatus(conversationId: string, status: ConversationDetails["status"]): Promise<void> {
   await request<void>({ method: "PATCH", url: `/api/conversations/${conversationId}/status`, data: { status } });
+}
+
+export async function updateConversationPriority(conversationId: string, priority: ConversationPriority): Promise<void> {
+  await request<void>({ method: "PATCH", url: `/api/conversations/${conversationId}/priority`, data: { priority } });
 }
 
 interface AddMessageRequest {
