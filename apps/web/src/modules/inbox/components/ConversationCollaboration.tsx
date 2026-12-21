@@ -5,7 +5,7 @@ import type { ConversationAuditEvent } from "../../../api/conversationWork";
 import type { AssignableMember, InternalNote } from "../types/conversations";
 
 export function ConversationCollaboration({ conversationId, assignedToUserId, assignedToName, onChanged, activityVersion = 0 }: {
-  conversationId: string; assignedToUserId?: string | null; assignedToName?: string | null; onChanged: () => void; activityVersion?: number;
+  conversationId: string; assignedToUserId?: string | null; assignedToName?: string | null; onChanged: (userId: string | null, name: string | null) => void; activityVersion?: number;
 }) {
   const [members, setMembers] = useState<AssignableMember[]>([]);
   const [notes, setNotes] = useState<InternalNote[]>([]);
@@ -38,7 +38,7 @@ export function ConversationCollaboration({ conversationId, assignedToUserId, as
       <label className="mb-1 block text-xs font-medium text-fg-muted" htmlFor="conversation-assignee">Assigned to</label>
       <Select id="conversation-assignee" aria-label="Assign conversation" className="w-full" placeholder="Unassigned" allowClear
         value={assigneeId} options={members.map((member) => ({ value: member.userId, label: `${member.name} (${member.role})` }))}
-        onChange={async (userId) => { try { if (userId) await assignConversation(conversationId, userId); else await unassignConversation(conversationId); const selected = members.find((member) => member.userId === userId); setAssigneeId(userId); setAssigneeName(selected?.name ?? null); setActivity(await getConversationActivity(conversationId)); onChanged(); } catch { message.error("Unable to update assignment."); } }} />
+        onChange={async (userId) => { try { if (userId) await assignConversation(conversationId, userId); else await unassignConversation(conversationId); const selected = members.find((member) => member.userId === userId); setAssigneeId(userId); setAssigneeName(selected?.name ?? null); setActivity(await getConversationActivity(conversationId)); onChanged(userId ?? null, selected?.name ?? null); } catch { message.error("Unable to update assignment."); } }} />
       <p className="m-0 mt-1 text-xs text-fg-muted">{assigneeName ? `Owned by ${assigneeName}` : "No owner assigned"}</p>
     </div>
     <div>

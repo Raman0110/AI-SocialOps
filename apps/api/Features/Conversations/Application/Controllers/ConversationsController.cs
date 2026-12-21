@@ -250,6 +250,13 @@ public sealed class ConversationsController : ControllerBase
         return Ok(await _statusService.BulkUpdatePriorityAsync(_tenantContext.RequireOrganizationId(), request.ConversationIds, CurrentMemberUserId() ?? throw new UnauthorizedAccessException(), request.Priority, cancellationToken));
     }
 
+    [HttpPatch("bulk/tags")]
+    [Authorize(Policy = SocialOpsPolicies.TenantOperator)]
+    public async Task<ActionResult<BulkConversationUpdateResponse>> BulkUpdateTags([FromBody] BulkUpdateConversationTagsRequest request, CancellationToken cancellationToken)
+    {
+        return Ok(await _statusService.BulkUpdateTagsAsync(_tenantContext.RequireOrganizationId(), request.ConversationIds, CurrentMemberUserId() ?? throw new UnauthorizedAccessException(), request.Tag, request.Operation, cancellationToken));
+    }
+
     [HttpPatch("{conversationId:guid}/tags")]
     [Authorize(Policy = SocialOpsPolicies.TenantOperator)]
     public async Task<ActionResult<IReadOnlyList<string>>> UpdateTags(Guid conversationId, [FromBody] UpdateConversationTagsRequest request, CancellationToken cancellationToken)
