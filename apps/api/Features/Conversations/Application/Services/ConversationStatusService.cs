@@ -8,6 +8,44 @@ namespace SocialOps.Api.Features.Conversations.Application.Services;
 
 public sealed class ConversationStatusService(SocialOpsDbContext db)
 {
+    public async Task<BulkConversationUpdateResponse> BulkUpdateTagsAsync(Guid organizationId, IReadOnlyList<Guid> ids, Guid actorUserId, string tag, string operation, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(tag)) throw new BusinessRuleException("A tag must be between 1 and 30 characters.");
+        tag = tag.Trim();
+        if (tag.Length is 0 or > 30) throw new BusinessRuleException("A tag must be between 1 and 30 characters.");
+        if (operation is not ("Add" or "Remove")) throw new BusinessRuleException("The tag operation must be Add or Remove.");
+        var distinctIds = ids.Distinct().ToArray();
+        if (distinctIds.Length is 0 or > 100) throw new BusinessRuleException("Select between 1 and 100 conversations.");
+        var conversations = await db.Conversations.Where(x => x.OrganizationId == organizationId && distinctIds.Contains(x.Id)).ToListAsync(ct);
+        if (conversations.Count != distinctIds.Length) throw new ResourceNotFoundException("One or more conversations were not found.");
+        foreach (var conversation in conversations)
+        {
+            var changed = operation == "Add"
+                ? AddTag(conversation.Tags, tag)
+                : RemoveTag(conversation.Tags, tag);
+            if (!changed) continue;
+            if (conversation.Tags.Count > 10) throw new BusinessRuleException("A conversation can have up to 10 tags.");
+            db.ConversationAuditEvents.Add(new ConversationAuditEvent
+            {
+                Id = Guid.NewGuid(), OrganizationId = organizationId, ConversationId = conversation.Id,
+                ActorUserId = actorUserId, EventType = "tags_changed",
+                Summary = operation == "Add" ? $"Added tag '{tag}'." : $"Removed tag '{tag}'.", CreatedAt = DateTime.UtcNow
+            });
+        }
+        await db.SaveChangesAsync(ct);
+        return new BulkConversationUpdateResponse(conversations.Count);
+    }
+
+    private static bool AddTag(List<string> tags, string tag)
+    {
+        if (tags.Any(x => string.Equals(x, tag, StringComparison.OrdinalIgnoreCase))) return false;
+        tags.Add(tag);
+        return true;
+    }
+
+    private static bool RemoveTag(List<string> tags, string tag) =>
+        tags.RemoveAll(x => string.Equals(x, tag, StringComparison.OrdinalIgnoreCase)) > 0;
+
     public async Task<BulkConversationUpdateResponse> BulkUpdateStatusAsync(Guid organizationId, IReadOnlyList<Guid> ids, Guid actorUserId, ConversationStatus status, CancellationToken ct)
     {
         if (!Enum.IsDefined(status)) throw new BusinessRuleException("The requested conversation status is invalid.");

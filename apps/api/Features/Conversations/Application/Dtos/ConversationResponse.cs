@@ -19,6 +19,7 @@ public sealed record UpdateConversationPriorityRequest(ConversationPriority Prio
 public sealed record UpdateConversationTagsRequest(IReadOnlyList<string> Tags);
 public sealed record BulkUpdateConversationStatusRequest(IReadOnlyList<Guid> ConversationIds, ConversationStatus Status);
 public sealed record BulkUpdateConversationPriorityRequest(IReadOnlyList<Guid> ConversationIds, ConversationPriority Priority);
+public sealed record BulkUpdateConversationTagsRequest(IReadOnlyList<Guid> ConversationIds, string Tag, string Operation);
 public sealed record BulkConversationUpdateResponse(int UpdatedCount);
 
 public sealed record ConversationStatusResponse(Guid ConversationId, ConversationStatus Status);

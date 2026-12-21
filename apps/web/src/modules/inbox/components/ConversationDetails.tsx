@@ -8,7 +8,7 @@ import {
 import { useEffect, useState } from "react";
 import { PlatformBadge, Skeleton, StatusBadge } from "../../../shared/ui";
 import type { ConversationDetails as ConversationDetailsType } from "../types/conversations";
-import type { ConversationMessage } from "../types/conversations";
+import type { ConversationMessage, InboxConversation } from "../types/conversations";
 import {
   MessageDeliveryStatus,
   MessageDirection,
@@ -26,6 +26,7 @@ type AiPanel = "analysis" | "actions" | null;
 
 interface ConversationDetailsProps {
   conversation: ConversationDetailsType | null;
+  onConversationUpdated?: (updates: Partial<Pick<InboxConversation, "status" | "priority" | "tags" | "assignedToUserId" | "assignedToName">>) => void;
   onBack: () => void;
   onSendMessage: (content: string) => Promise<void>;
   onRetryMessage?: (messageId: string) => Promise<void>;
@@ -61,6 +62,7 @@ const iconButton =
 
 export function ConversationDetails({
   conversation,
+  onConversationUpdated,
   onBack,
   onSendMessage,
   onRetryMessage,
@@ -157,7 +159,7 @@ export function ConversationDetails({
                 options={["Open", "Pending", "Resolved", "Escalated"].map((value) => ({ value, label: value }))}
                 onChange={async (nextStatus) => {
                   const previous = status; setStatus(nextStatus);
-                  try { await updateConversationStatus(conversation.id, nextStatus); setActivityVersion((version) => version + 1); message.success(`Conversation marked ${nextStatus.toLowerCase()}.`); }
+                  try { await updateConversationStatus(conversation.id, nextStatus); onConversationUpdated?.({ status: nextStatus }); setActivityVersion((version) => version + 1); message.success(`Conversation marked ${nextStatus.toLowerCase()}.`); }
                   catch { setStatus(previous); message.error("Unable to update conversation status."); }
                 }}
               />
@@ -168,7 +170,7 @@ export function ConversationDetails({
                   const previous = tags; setTags(nextTags);
                   try {
                     const saved = await updateConversationTags(conversation.id, nextTags);
-                    setTags(saved); setActivityVersion((version) => version + 1);
+                    setTags(saved); onConversationUpdated?.({ tags: saved }); setActivityVersion((version) => version + 1);
                     message.success("Conversation tags updated.");
                   } catch {
                     setTags(previous); message.error("Unable to update conversation tags.");
@@ -180,7 +182,7 @@ export function ConversationDetails({
                 options={["Low", "Normal", "High", "Urgent"].map((value) => ({ value, label: value }))}
                 onChange={async (nextPriority: ConversationPriority) => {
                   const previous = priority; setPriority(nextPriority);
-                  try { await updateConversationPriority(conversation.id, nextPriority); setActivityVersion((version) => version + 1); message.success(`Priority set to ${nextPriority.toLowerCase()}.`); }
+                  try { await updateConversationPriority(conversation.id, nextPriority); onConversationUpdated?.({ priority: nextPriority }); setActivityVersion((version) => version + 1); message.success(`Priority set to ${nextPriority.toLowerCase()}.`); }
                   catch { setPriority(previous); message.error("Unable to update priority."); }
                 }}
               />
@@ -194,7 +196,7 @@ export function ConversationDetails({
           conversationId={conversation.id}
           assignedToUserId={conversation.assignedToUserId}
           assignedToName={conversation.assignedToName}
-          onChanged={() => undefined}
+          onChanged={(userId, name) => onConversationUpdated?.({ assignedToUserId: userId, assignedToName: name })}
           activityVersion={activityVersion}
         />
       )}

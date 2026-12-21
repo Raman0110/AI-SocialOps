@@ -29,6 +29,7 @@ import {
   analyzeConversation,
   bulkUpdateConversationPriority,
   bulkUpdateConversationStatus,
+  bulkUpdateConversationTag,
   retryMessage,
 } from "../../../api/conversations";
 import { bulkAssignConversations, getAssignableMembers } from "../../../api/conversationWork";
@@ -97,6 +98,7 @@ export function InboxPage({
   const [selectedConversationIds, setSelectedConversationIds] = useState<string[]>([]);
   const [bulkUpdating, setBulkUpdating] = useState(false);
   const [assignableMembers, setAssignableMembers] = useState<AssignableMember[]>([]);
+  const [bulkTagDraft, setBulkTagDraft] = useState("");
 
   const [selectedConversation, setSelectedConversation] = useState<ConversationDetails | null>(null);
 
@@ -219,6 +221,12 @@ export function InboxPage({
     setAgentActionsState({ data: [], isLoading: false, error: null });
   }
 
+  function handleConversationUpdated(updates: Partial<Pick<InboxConversation, "status" | "priority" | "tags" | "assignedToUserId" | "assignedToName">>) {
+    if (!selectedConversationId) return;
+    setConversations((current) => current.map((item) => item.id === selectedConversationId ? { ...item, ...updates } : item));
+    setSelectedConversation((current) => current?.id === selectedConversationId ? { ...current, ...updates } : current);
+  }
+
   function toggleConversationSelection(id: string) {
     setSelectedConversationIds((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
   }
@@ -258,6 +266,35 @@ export function InboxPage({
       setSelectedConversationIds([]);
       setConversations(await dataSource.getInbox(organizationId, assigneeFilter === "all" ? undefined : assigneeFilter));
     } catch { messageApi.error("Unable to update selected assignments."); }
+    finally { setBulkUpdating(false); }
+  }
+
+  async function handleBulkTag(operation: "Add" | "Remove") {
+    const tag = bulkTagDraft.trim();
+    if (!tag || !selectedConversationIds.length) return;
+    if (tag.length > 30) { messageApi.error("Tags can be up to 30 characters."); return; }
+    setBulkUpdating(true);
+    try {
+      if (isMockMode) {
+        if (operation === "Add" && conversations.some((item) => selectedConversationIds.includes(item.id)
+          && !(item.tags ?? []).some((value) => value.toLowerCase() === tag.toLowerCase())
+          && (item.tags?.length ?? 0) >= 10)) throw new Error("Tag limit reached.");
+        setConversations((items) => items.map((item) => {
+          if (!selectedConversationIds.includes(item.id)) return item;
+          const current = item.tags ?? [];
+          const next = operation === "Add"
+            ? current.some((value) => value.toLowerCase() === tag.toLowerCase()) ? current : [...current, tag]
+            : current.filter((value) => value.toLowerCase() !== tag.toLowerCase());
+          return { ...item, tags: next };
+        }));
+      } else {
+        await bulkUpdateConversationTag(selectedConversationIds, tag, operation);
+        setConversations(await dataSource.getInbox(organizationId, assigneeFilter === "all" ? undefined : assigneeFilter));
+      }
+      messageApi.success(`${operation === "Add" ? "Added" : "Removed"} tag ${tag} on selected conversations.`);
+      setSelectedConversationIds([]);
+      setBulkTagDraft("");
+    } catch { messageApi.error("Unable to update selected tags. Each conversation can have up to 10 tags."); }
     finally { setBulkUpdating(false); }
   }
 
@@ -449,6 +486,7 @@ export function InboxPage({
       <main className="h-[calc(100vh-88px)] min-w-0 overflow-hidden rounded-lg border border-line bg-surface sm:h-[calc(100vh-104px)]">
         <ConversationDetailsView
           conversation={selectedConversation}
+          onConversationUpdated={handleConversationUpdated}
           onBack={handleBackToInbox}
           onSendMessage={handleSendMessage}
           onRetryMessage={handleRetryMessage}
@@ -567,6 +605,10 @@ export function InboxPage({
           {!isMockMode && <Select aria-label="Assign selected conversations" placeholder="Set assignee" className="w-48" loading={bulkUpdating}
             options={[{ value: "__unassign__", label: "Unassign" }, ...assignableMembers.map((member) => ({ value: member.userId, label: `${member.name} (${member.role})` }))]}
             onChange={(value: string) => void handleBulkAssign(value)} />}
+          <Input aria-label="Bulk tag name" className="w-36" maxLength={31} placeholder="Tag name" value={bulkTagDraft}
+            onChange={(event) => setBulkTagDraft(event.target.value)} />
+          <Button size="small" disabled={!bulkTagDraft.trim()} loading={bulkUpdating} onClick={() => void handleBulkTag("Add")}>Add tag</Button>
+          <Button size="small" disabled={!bulkTagDraft.trim()} loading={bulkUpdating} onClick={() => void handleBulkTag("Remove")}>Remove tag</Button>
           <Button size="small" type="text" onClick={() => setSelectedConversationIds([])}>Clear selection</Button>
         </div>
       )}
