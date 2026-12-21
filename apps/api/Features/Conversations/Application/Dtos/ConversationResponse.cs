@@ -16,6 +16,7 @@ public sealed record CreateConversationResponse(
 
 public sealed record UpdateConversationStatusRequest(ConversationStatus Status);
 public sealed record UpdateConversationPriorityRequest(ConversationPriority Priority);
+public sealed record UpdateConversationTagsRequest(IReadOnlyList<string> Tags);
 
 public sealed record ConversationStatusResponse(Guid ConversationId, ConversationStatus Status);
 
@@ -30,7 +31,8 @@ public sealed record GetConversationResponse(
     IReadOnlyList<GetConversationMessageResponse> Messages,
     Guid? AssignedToUserId,
     string? AssignedToName,
-    ConversationPriority Priority
+    ConversationPriority Priority,
+    IReadOnlyList<string> Tags
 );
 
 public sealed record GetConversationMessageResponse(

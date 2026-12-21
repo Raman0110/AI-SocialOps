@@ -19,6 +19,7 @@ public sealed class ConversationConfiguration: IEntityTypeConfiguration<Conversa
             .HasMaxLength(200);
 
         builder.Property(x => x.Priority).HasConversion<string>().HasMaxLength(30).HasDefaultValue(ConversationPriority.Normal).IsRequired();
+        builder.Property(x => x.Tags).HasColumnType("text[]").HasDefaultValueSql("'{}'::text[]").IsRequired();
 
         builder.HasIndex(x => new
         {

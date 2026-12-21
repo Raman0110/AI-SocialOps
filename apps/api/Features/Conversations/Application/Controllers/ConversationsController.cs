@@ -229,6 +229,16 @@ public sealed class ConversationsController : ControllerBase
         return Ok(await _statusService.UpdatePriorityAsync(conversation.OrganizationId, conversationId, actorId, request.Priority, cancellationToken));
     }
 
+    [HttpPatch("{conversationId:guid}/tags")]
+    [Authorize(Policy = SocialOpsPolicies.TenantOperator)]
+    public async Task<ActionResult<IReadOnlyList<string>>> UpdateTags(Guid conversationId, [FromBody] UpdateConversationTagsRequest request, CancellationToken cancellationToken)
+    {
+        var conversation = await RequireConversationAccess(conversationId, cancellationToken);
+        if (conversation is null) return NotFound();
+        var actorId = CurrentMemberUserId() ?? throw new UnauthorizedAccessException();
+        return Ok(await _statusService.UpdateTagsAsync(conversation.OrganizationId, conversationId, actorId, request.Tags, cancellationToken));
+    }
+
     [HttpPost("{conversationId:guid}/notes")]
     [Authorize(Policy = SocialOpsPolicies.TenantOperator)]
     public async Task<ActionResult<InternalNoteResponse>> AddInternalNote(Guid conversationId, [FromBody] CreateInternalNoteRequest request, CancellationToken cancellationToken)

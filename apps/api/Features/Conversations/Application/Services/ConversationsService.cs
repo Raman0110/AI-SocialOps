@@ -133,7 +133,8 @@ namespace SocialOps.Api.Features.Conversations.Application.Services
                         lastMessage?.SentAt,
                         conversation.AssignedToUserId,
                         conversation.AssignedToUser?.Name,
-                        conversation.Priority
+                        conversation.Priority,
+                        conversation.Tags
                     );
                 })
                 .ToList();
@@ -173,7 +174,8 @@ namespace SocialOps.Api.Features.Conversations.Application.Services
                 messages,
                 conversation.AssignedToUserId,
                 conversation.AssignedToUser?.Name,
-                conversation.Priority
+                conversation.Priority,
+                conversation.Tags
             );
         }
 

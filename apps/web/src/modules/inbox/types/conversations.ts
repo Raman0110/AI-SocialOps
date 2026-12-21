@@ -58,6 +58,7 @@ export interface InboxConversation {
   assignedToUserId?: string | null;
   assignedToName?: string | null;
   priority?: ConversationPriority;
+  tags?: string[];
 }
 
 export interface ConversationMessage {
@@ -82,6 +83,7 @@ export interface ConversationDetails {
   assignedToUserId?: string | null;
   assignedToName?: string | null;
   priority?: ConversationPriority;
+  tags?: string[];
 }
 
 export interface InternalNote {
