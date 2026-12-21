@@ -19,7 +19,7 @@ import { AgentActionsPanel } from "./AgentActionPanel";
 import type { AgentActionsState, AgentReplyState, AnalysisState } from "../pages/InboxPage";
 import { ReplyBox } from "./ReplyBox";
 import { ConversationCollaboration } from "./ConversationCollaboration";
-import { updateConversationPriority, updateConversationStatus } from "../../../api/conversations";
+import { updateConversationPriority, updateConversationStatus, updateConversationTags } from "../../../api/conversations";
 import type { ConversationPriority } from "../types/conversations";
 
 type AiPanel = "analysis" | "actions" | null;
@@ -79,14 +79,16 @@ export function ConversationDetails({
   const [retryError, setRetryError] = useState<{ messageId: string; text: string } | null>(null);
   const [status, setStatus] = useState(conversation?.status ?? "Open");
   const [priority, setPriority] = useState<ConversationPriority>(conversation?.priority ?? "Normal");
+  const [tags, setTags] = useState<string[]>(conversation?.tags ?? []);
   const [activityVersion, setActivityVersion] = useState(0);
 
   useEffect(() => {
     if (conversation) {
       setStatus(conversation.status);
       setPriority(conversation.priority ?? "Normal");
+      setTags(conversation.tags ?? []);
     }
-  }, [conversation?.id, conversation?.status, conversation?.priority]);
+  }, [conversation?.id, conversation?.status, conversation?.priority, conversation?.tags]);
 
   async function handleRetry(messageId: string) {
     if (!onRetryMessage || retryingMessageId) {
@@ -157,6 +159,20 @@ export function ConversationDetails({
                   const previous = status; setStatus(nextStatus);
                   try { await updateConversationStatus(conversation.id, nextStatus); setActivityVersion((version) => version + 1); message.success(`Conversation marked ${nextStatus.toLowerCase()}.`); }
                   catch { setStatus(previous); message.error("Unable to update conversation status."); }
+                }}
+              />
+              <Select
+                aria-label="Conversation tags" size="small" className="min-w-36 max-w-64" mode="tags"
+                placeholder="Add tags" value={tags} tokenSeparators={[","]}
+                onChange={async (nextTags: string[]) => {
+                  const previous = tags; setTags(nextTags);
+                  try {
+                    const saved = await updateConversationTags(conversation.id, nextTags);
+                    setTags(saved); setActivityVersion((version) => version + 1);
+                    message.success("Conversation tags updated.");
+                  } catch {
+                    setTags(previous); message.error("Unable to update conversation tags.");
+                  }
                 }}
               />
               <Select

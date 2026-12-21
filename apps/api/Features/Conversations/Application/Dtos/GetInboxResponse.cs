@@ -14,5 +14,6 @@ public sealed record GetInboxResponse(
     DateTime? LastMessageAt,
     Guid? AssignedToUserId,
     string? AssignedToName,
-    ConversationPriority Priority
+    ConversationPriority Priority,
+    IReadOnlyList<string> Tags
 );

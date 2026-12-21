@@ -23,6 +23,8 @@ public class Conversation
 
     public ConversationPriority Priority { get; set; } = ConversationPriority.Normal;
 
+    public List<string> Tags { get; set; } = [];
+
     public string? ExternalConversationId { get; set; }
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

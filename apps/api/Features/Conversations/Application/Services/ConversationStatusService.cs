@@ -44,4 +44,25 @@ public sealed class ConversationStatusService(SocialOpsDbContext db)
         await db.SaveChangesAsync(ct);
         return priority;
     }
+
+    public async Task<IReadOnlyList<string>> UpdateTagsAsync(Guid organizationId, Guid conversationId, Guid actorUserId, IReadOnlyList<string> tags, CancellationToken ct)
+    {
+        var normalized = (tags ?? []).Select(x => x.Trim()).Where(x => x.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (normalized.Count > 10 || normalized.Any(x => x.Length > 30))
+            throw new BusinessRuleException("A conversation can have up to 10 tags, each no longer than 30 characters.");
+        var conversation = await db.Conversations.SingleOrDefaultAsync(x => x.Id == conversationId && x.OrganizationId == organizationId, ct)
+            ?? throw new ResourceNotFoundException("Conversation was not found.");
+        if (conversation.Tags.OrderBy(x => x, StringComparer.OrdinalIgnoreCase).SequenceEqual(normalized.OrderBy(x => x, StringComparer.OrdinalIgnoreCase), StringComparer.OrdinalIgnoreCase))
+            return conversation.Tags;
+        conversation.Tags = normalized;
+        db.ConversationAuditEvents.Add(new ConversationAuditEvent
+        {
+            Id = Guid.NewGuid(), OrganizationId = organizationId, ConversationId = conversationId,
+            ActorUserId = actorUserId, EventType = "tags_changed",
+            Summary = normalized.Count == 0 ? "Removed all conversation tags." : $"Updated conversation tags: {string.Join(", ", normalized)}.",
+            CreatedAt = DateTime.UtcNow
+        });
+        await db.SaveChangesAsync(ct);
+        return conversation.Tags;
+    }
 }

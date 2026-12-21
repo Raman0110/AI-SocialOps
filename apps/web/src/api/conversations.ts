@@ -32,6 +32,10 @@ export async function updateConversationPriority(conversationId: string, priorit
   await request<void>({ method: "PATCH", url: `/api/conversations/${conversationId}/priority`, data: { priority } });
 }
 
+export async function updateConversationTags(conversationId: string, tags: string[]): Promise<string[]> {
+  return request<string[]>({ method: "PATCH", url: `/api/conversations/${conversationId}/tags`, data: { tags } });
+}
+
 interface AddMessageRequest {
   direction: MessageDirection;
   senderType: MessageSenderType;

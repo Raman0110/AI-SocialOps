@@ -52,6 +52,14 @@ export function ConversationList({
                 <span className="mx-2 text-line-strong">—</span>
                 {conversation.lastMessage ?? "No messages"}
               </span>
+              {conversation.tags?.length ? (
+                <span className="mt-1 flex flex-wrap gap-1">
+                  {conversation.tags.slice(0, 3).map((tag) => (
+                    <span key={tag} className="rounded border border-line bg-inset px-1.5 py-0.5 text-[10px] leading-none text-fg-secondary">{tag}</span>
+                  ))}
+                  {conversation.tags.length > 3 ? <span className="text-[10px] text-fg-muted">+{conversation.tags.length - 3}</span> : null}
+                </span>
+              ) : null}
             </div>
 
             <div className="hidden sm:block">
