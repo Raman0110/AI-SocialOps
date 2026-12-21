@@ -55,6 +55,29 @@ public sealed class ConversationAssignmentService
         return new ConversationAssignmentResponse(conversationId, null, null);
     }
 
+    public async Task<BulkConversationUpdateResponse> BulkAssignAsync(Guid organizationId, IReadOnlyList<Guid> ids, Guid? userId, Guid actorUserId, CancellationToken cancellationToken)
+    {
+        var distinctIds = ids.Distinct().ToArray();
+        if (distinctIds.Length is 0 or > 100) throw new BusinessRuleException("Select between 1 and 100 conversations.");
+        string? assigneeName = null;
+        if (userId.HasValue)
+            assigneeName = await AssignableMemberships(organizationId).Where(x => x.UserId == userId.Value).Select(x => x.User.Name).SingleOrDefaultAsync(cancellationToken)
+                ?? throw new BusinessRuleException("The assignee must be an active member of this workspace who can handle conversations.");
+        var conversations = await _dbContext.Conversations.Where(x => x.OrganizationId == organizationId && distinctIds.Contains(x.Id)).ToListAsync(cancellationToken);
+        if (conversations.Count != distinctIds.Length) throw new ResourceNotFoundException("One or more conversations were not found.");
+        foreach (var conversation in conversations.Where(x => x.AssignedToUserId != userId))
+        {
+            conversation.AssignedToUserId = userId;
+            _dbContext.ConversationAuditEvents.Add(new ConversationAuditEvent
+            {
+                Id = Guid.NewGuid(), OrganizationId = organizationId, ConversationId = conversation.Id, ActorUserId = actorUserId,
+                EventType = "assignment_changed", Summary = userId.HasValue ? $"Assigned conversation to {assigneeName}." : "Removed conversation assignment.", CreatedAt = DateTime.UtcNow
+            });
+        }
+        await _dbContext.SaveChangesAsync(cancellationToken);
+        return new BulkConversationUpdateResponse(conversations.Count);
+    }
+
     private IQueryable<OrganizationMembership> AssignableMemberships(Guid organizationId) =>
         _dbContext.OrganizationMemberships
             .AsNoTracking()

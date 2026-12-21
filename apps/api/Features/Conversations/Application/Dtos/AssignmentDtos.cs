@@ -1,5 +1,7 @@
 namespace SocialOps.Api.Features.Conversations.Application.Dtos;
 
+public sealed record BulkAssignConversationsRequest(IReadOnlyList<Guid> ConversationIds, Guid? UserId);
+
 public sealed record AssignConversationRequest(Guid UserId);
 
 public sealed record ConversationAssignmentResponse(

@@ -13,6 +13,10 @@ export function unassignConversation(conversationId: string): Promise<void> {
   return request({ method: "DELETE", url: `/api/conversations/${conversationId}/assignee` });
 }
 
+export function bulkAssignConversations(conversationIds: string[], userId: string | null): Promise<void> {
+  return request({ method: "PATCH", url: "/api/conversations/bulk/assignee", data: { conversationIds, userId } });
+}
+
 export function getInternalNotes(conversationId: string): Promise<InternalNote[]> {
   return request({ method: "GET", url: `/api/conversations/${conversationId}/notes` });
 }

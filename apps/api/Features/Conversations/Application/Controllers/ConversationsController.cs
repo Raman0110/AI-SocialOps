@@ -193,6 +193,13 @@ public sealed class ConversationsController : ControllerBase
         return Ok(response);
     }
 
+    [HttpPatch("bulk/assignee")]
+    [Authorize(Policy = SocialOpsPolicies.TenantOperator)]
+    public async Task<ActionResult<BulkConversationUpdateResponse>> BulkAssign([FromBody] BulkAssignConversationsRequest request, CancellationToken cancellationToken)
+    {
+        return Ok(await _assignmentService.BulkAssignAsync(_tenantContext.RequireOrganizationId(), request.ConversationIds, request.UserId, CurrentMemberUserId() ?? throw new UnauthorizedAccessException(), cancellationToken));
+    }
+
     [HttpGet("{conversationId:guid}/notes")]
     public async Task<ActionResult<IReadOnlyList<InternalNoteResponse>>> GetInternalNotes(Guid conversationId, CancellationToken cancellationToken)
     {

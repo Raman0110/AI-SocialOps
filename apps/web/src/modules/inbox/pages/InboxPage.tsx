@@ -18,6 +18,7 @@ import type {
   InboxConversation,
   MessageAnalysis,
   SocialPlatform,
+  AssignableMember,
 } from "../types/conversations";
 
 import { ConversationList } from "../components/ConversationList";
@@ -30,6 +31,7 @@ import {
   bulkUpdateConversationStatus,
   retryMessage,
 } from "../../../api/conversations";
+import { bulkAssignConversations, getAssignableMembers } from "../../../api/conversationWork";
 import {
   approveAgentAction,
   getPendingAgentActions,
@@ -94,6 +96,7 @@ export function InboxPage({
   const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null);
   const [selectedConversationIds, setSelectedConversationIds] = useState<string[]>([]);
   const [bulkUpdating, setBulkUpdating] = useState(false);
+  const [assignableMembers, setAssignableMembers] = useState<AssignableMember[]>([]);
 
   const [selectedConversation, setSelectedConversation] = useState<ConversationDetails | null>(null);
 
@@ -144,6 +147,11 @@ export function InboxPage({
   useEffect(() => {
     if (loadedStorageKey === storageKey) localStorage.setItem(storageKey, JSON.stringify(savedViews));
   }, [savedViews, storageKey, loadedStorageKey]);
+
+  useEffect(() => {
+    if (isMockMode) return;
+    void getAssignableMembers().then(setAssignableMembers).catch(() => messageApi.error("Unable to load workspace members."));
+  }, [isMockMode, messageApi]);
 
   const filteredConversations = conversations.filter((conversation) => {
     const normalizedSearchTerm = searchTerm.trim().toLowerCase();
@@ -238,6 +246,18 @@ export function InboxPage({
       setSelectedConversationIds([]);
       if (!isMockMode) setConversations(await dataSource.getInbox(organizationId, assigneeFilter === "all" ? undefined : assigneeFilter));
     } catch { messageApi.error("Unable to update selected conversations."); }
+    finally { setBulkUpdating(false); }
+  }
+
+  async function handleBulkAssign(value: string) {
+    if (!selectedConversationIds.length) return;
+    setBulkUpdating(true);
+    try {
+      await bulkAssignConversations(selectedConversationIds, value === "__unassign__" ? null : value);
+      messageApi.success(value === "__unassign__" ? `Unassigned ${selectedConversationIds.length} conversations.` : `Assigned ${selectedConversationIds.length} conversations.`);
+      setSelectedConversationIds([]);
+      setConversations(await dataSource.getInbox(organizationId, assigneeFilter === "all" ? undefined : assigneeFilter));
+    } catch { messageApi.error("Unable to update selected assignments."); }
     finally { setBulkUpdating(false); }
   }
 
@@ -544,6 +564,9 @@ export function InboxPage({
           <Select aria-label="Set selected priority" placeholder="Set priority" className="w-36" loading={bulkUpdating}
             options={["Low", "Normal", "High", "Urgent"].map((value) => ({ value, label: value }))}
             onChange={(value: ConversationPriority) => void handleBulkPriority(value)} />
+          {!isMockMode && <Select aria-label="Assign selected conversations" placeholder="Set assignee" className="w-48" loading={bulkUpdating}
+            options={[{ value: "__unassign__", label: "Unassign" }, ...assignableMembers.map((member) => ({ value: member.userId, label: `${member.name} (${member.role})` }))]}
+            onChange={(value: string) => void handleBulkAssign(value)} />}
           <Button size="small" type="text" onClick={() => setSelectedConversationIds([])}>Clear selection</Button>
         </div>
       )}
