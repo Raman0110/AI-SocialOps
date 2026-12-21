@@ -8,6 +8,50 @@ namespace SocialOps.Api.Features.Conversations.Application.Services;
 
 public sealed class ConversationStatusService(SocialOpsDbContext db)
 {
+    public async Task<BulkConversationUpdateResponse> BulkUpdateStatusAsync(Guid organizationId, IReadOnlyList<Guid> ids, Guid actorUserId, ConversationStatus status, CancellationToken ct)
+    {
+        if (!Enum.IsDefined(status)) throw new BusinessRuleException("The requested conversation status is invalid.");
+        var conversations = await GetBulkConversationsAsync(organizationId, ids, ct);
+        foreach (var conversation in conversations.Where(x => x.Status != status))
+        {
+            var previous = conversation.Status;
+            conversation.Status = status;
+            AddBulkAudit(organizationId, conversation.Id, actorUserId, "status_changed", $"Changed status from {previous} to {status}.");
+        }
+        await db.SaveChangesAsync(ct);
+        return new BulkConversationUpdateResponse(conversations.Count);
+    }
+
+    public async Task<BulkConversationUpdateResponse> BulkUpdatePriorityAsync(Guid organizationId, IReadOnlyList<Guid> ids, Guid actorUserId, ConversationPriority priority, CancellationToken ct)
+    {
+        if (!Enum.IsDefined(priority)) throw new BusinessRuleException("The requested conversation priority is invalid.");
+        var conversations = await GetBulkConversationsAsync(organizationId, ids, ct);
+        foreach (var conversation in conversations.Where(x => x.Priority != priority))
+        {
+            var previous = conversation.Priority;
+            conversation.Priority = priority;
+            AddBulkAudit(organizationId, conversation.Id, actorUserId, "priority_changed", $"Changed priority from {previous} to {priority}.");
+        }
+        await db.SaveChangesAsync(ct);
+        return new BulkConversationUpdateResponse(conversations.Count);
+    }
+
+    private async Task<List<Conversation>> GetBulkConversationsAsync(Guid organizationId, IReadOnlyList<Guid> ids, CancellationToken ct)
+    {
+        var distinctIds = ids.Distinct().ToArray();
+        if (distinctIds.Length is 0 or > 100) throw new BusinessRuleException("Select between 1 and 100 conversations.");
+        var conversations = await db.Conversations.Where(x => x.OrganizationId == organizationId && distinctIds.Contains(x.Id)).ToListAsync(ct);
+        if (conversations.Count != distinctIds.Length) throw new ResourceNotFoundException("One or more conversations were not found.");
+        return conversations;
+    }
+
+    private void AddBulkAudit(Guid organizationId, Guid conversationId, Guid actorUserId, string eventType, string summary) =>
+        db.ConversationAuditEvents.Add(new ConversationAuditEvent
+        {
+            Id = Guid.NewGuid(), OrganizationId = organizationId, ConversationId = conversationId,
+            ActorUserId = actorUserId, EventType = eventType, Summary = summary, CreatedAt = DateTime.UtcNow
+        });
+
     public async Task<ConversationStatusResponse> UpdateAsync(Guid organizationId, Guid conversationId, Guid actorUserId, ConversationStatus status, CancellationToken ct)
     {
         if (!Enum.IsDefined(status)) throw new BusinessRuleException("The requested conversation status is invalid.");

@@ -36,6 +36,14 @@ export async function updateConversationTags(conversationId: string, tags: strin
   return request<string[]>({ method: "PATCH", url: `/api/conversations/${conversationId}/tags`, data: { tags } });
 }
 
+export async function bulkUpdateConversationStatus(conversationIds: string[], status: ConversationDetails["status"]): Promise<void> {
+  await request({ method: "PATCH", url: "/api/conversations/bulk/status", data: { conversationIds, status } });
+}
+
+export async function bulkUpdateConversationPriority(conversationIds: string[], priority: ConversationPriority): Promise<void> {
+  await request({ method: "PATCH", url: "/api/conversations/bulk/priority", data: { conversationIds, priority } });
+}
+
 interface AddMessageRequest {
   direction: MessageDirection;
   senderType: MessageSenderType;
