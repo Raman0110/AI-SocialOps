@@ -5,11 +5,15 @@ import type { InboxConversation } from "../types/conversations";
 interface ConversationListProps {
   conversations: InboxConversation[];
   onSelect: (conversationId: string) => void;
+  selectedIds?: string[];
+  onToggleSelected?: (conversationId: string) => void;
 }
 
 export function ConversationList({
   conversations,
   onSelect,
+  selectedIds = [],
+  onToggleSelected = () => undefined,
 }: ConversationListProps) {
   if (conversations.length === 0) {
     return (
@@ -25,11 +29,13 @@ export function ConversationList({
     <ul className="m-0 list-none p-0">
       {conversations.map((conversation) => (
         <li key={conversation.id} className="border-b border-line last:border-b-0">
-          <button
-            className="group grid min-h-14 w-full cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 bg-surface px-4 py-2.5 text-left transition-colors duration-150 hover:bg-surface-hover focus-visible:z-10 sm:grid-cols-[auto_180px_minmax(0,1fr)_112px_auto] sm:px-5"
-            onClick={() => onSelect(conversation.id)}
-            type="button"
-          >
+          <div className="flex items-center gap-3 px-4 sm:px-5">
+            <input type="checkbox" aria-label={`Select ${conversation.customerName} conversation`}
+              checked={selectedIds.includes(conversation.id)} onChange={() => onToggleSelected(conversation.id)}
+              className="size-4 shrink-0 accent-[var(--accent)]" />
+            <button
+            className="group grid min-h-14 min-w-0 flex-1 cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 bg-surface py-2.5 text-left transition-colors duration-150 hover:bg-surface-hover focus-visible:z-10 sm:grid-cols-[auto_180px_minmax(0,1fr)_112px_auto]"
+            onClick={() => onSelect(conversation.id)} type="button">
             <span
               aria-hidden="true"
               className="grid size-7 place-items-center rounded-full bg-inset text-xs font-medium text-fg-secondary"
@@ -72,7 +78,8 @@ export function ConversationList({
               </span>
               <StatusBadge status={conversation.status} />
             </div>
-          </button>
+            </button>
+          </div>
         </li>
       ))}
     </ul>

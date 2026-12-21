@@ -219,6 +219,13 @@ public sealed class ConversationsController : ControllerBase
         return Ok(await _statusService.UpdateAsync(conversation.OrganizationId, conversationId, actorId, request.Status, cancellationToken));
     }
 
+    [HttpPatch("bulk/status")]
+    [Authorize(Policy = SocialOpsPolicies.TenantOperator)]
+    public async Task<ActionResult<BulkConversationUpdateResponse>> BulkUpdateStatus([FromBody] BulkUpdateConversationStatusRequest request, CancellationToken cancellationToken)
+    {
+        return Ok(await _statusService.BulkUpdateStatusAsync(_tenantContext.RequireOrganizationId(), request.ConversationIds, CurrentMemberUserId() ?? throw new UnauthorizedAccessException(), request.Status, cancellationToken));
+    }
+
     [HttpPatch("{conversationId:guid}/priority")]
     [Authorize(Policy = SocialOpsPolicies.TenantOperator)]
     public async Task<ActionResult<ConversationPriority>> UpdatePriority(Guid conversationId, [FromBody] UpdateConversationPriorityRequest request, CancellationToken cancellationToken)
@@ -227,6 +234,13 @@ public sealed class ConversationsController : ControllerBase
         if (conversation is null) return NotFound();
         var actorId = CurrentMemberUserId() ?? throw new UnauthorizedAccessException();
         return Ok(await _statusService.UpdatePriorityAsync(conversation.OrganizationId, conversationId, actorId, request.Priority, cancellationToken));
+    }
+
+    [HttpPatch("bulk/priority")]
+    [Authorize(Policy = SocialOpsPolicies.TenantOperator)]
+    public async Task<ActionResult<BulkConversationUpdateResponse>> BulkUpdatePriority([FromBody] BulkUpdateConversationPriorityRequest request, CancellationToken cancellationToken)
+    {
+        return Ok(await _statusService.BulkUpdatePriorityAsync(_tenantContext.RequireOrganizationId(), request.ConversationIds, CurrentMemberUserId() ?? throw new UnauthorizedAccessException(), request.Priority, cancellationToken));
     }
 
     [HttpPatch("{conversationId:guid}/tags")]

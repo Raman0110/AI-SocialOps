@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Alert, Input, Select } from "antd";
+import { Alert, Button, Input, Modal, Select, message } from "antd";
 import { Badge, SkeletonRows } from "../../../shared/ui";
 
 import {
@@ -13,6 +13,7 @@ import {
 
 import type {
   ConversationStatus,
+  ConversationPriority,
   ConversationDetails,
   InboxConversation,
   MessageAnalysis,
@@ -25,6 +26,8 @@ import { generateAgentReply, type AgentReplyResult } from "../../../api/ai";
 import {
   addMessage,
   analyzeConversation,
+  bulkUpdateConversationPriority,
+  bulkUpdateConversationStatus,
   retryMessage,
 } from "../../../api/conversations";
 import {
@@ -44,6 +47,19 @@ interface InboxPageProps {
   organizationId: string;
   dataSource?: InboxReadDataSource;
 }
+
+type AssigneeFilter = "all" | "me" | "unassigned";
+interface InboxFilters {
+  search: string;
+  platform: SocialPlatform | "All";
+  status: ConversationStatus | "All";
+  assignee: AssigneeFilter;
+  priority: ConversationPriority | "All";
+  tag: string | "All";
+}
+interface SavedInboxView { id: string; name: string; filters: InboxFilters }
+
+const defaultFilters: InboxFilters = { search: "", platform: "All", status: "All", assignee: "all", priority: "All", tag: "All" };
 
 export type AnalysisState = {
   data: MessageAnalysis | null;
@@ -76,6 +92,8 @@ export function InboxPage({
   const [conversations, setConversations] = useState<InboxConversation[]>([]);
 
   const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null);
+  const [selectedConversationIds, setSelectedConversationIds] = useState<string[]>([]);
+  const [bulkUpdating, setBulkUpdating] = useState(false);
 
   const [selectedConversation, setSelectedConversation] = useState<ConversationDetails | null>(null);
 
@@ -101,11 +119,31 @@ export function InboxPage({
 
   const [error, setError] = useState<string | null>(null);
 
-  const [searchTerm, setSearchTerm] = useState("");
-  const [platformFilter, setPlatformFilter] = useState<SocialPlatform | "All">("All");
-  const [statusFilter, setStatusFilter] = useState<ConversationStatus | "All">("All");
-  const [assigneeFilter, setAssigneeFilter] = useState<"all" | "me" | "unassigned">("all");
+  const [filters, setFilters] = useState<InboxFilters>(defaultFilters);
+  const [savedViews, setSavedViews] = useState<SavedInboxView[]>([]);
+  const [loadedStorageKey, setLoadedStorageKey] = useState<string | null>(null);
+  const [selectedViewId, setSelectedViewId] = useState<string | undefined>();
+  const [saveViewOpen, setSaveViewOpen] = useState(false);
+  const [viewName, setViewName] = useState("");
+  const [messageApi, contextHolder] = message.useMessage();
+  const searchTerm = filters.search;
+  const assigneeFilter = filters.assignee;
+  const updateFilter = <K extends keyof InboxFilters>(key: K, value: InboxFilters[K]) => setFilters((current) => ({ ...current, [key]: value }));
   const isMockMode = dataSource.mode === "mock";
+
+  const storageKey = `socialops:inbox-views:${organizationId}`;
+  useEffect(() => {
+    try {
+      const stored = JSON.parse(localStorage.getItem(storageKey) ?? "[]") as SavedInboxView[];
+      setSavedViews(Array.isArray(stored) ? stored : []);
+    } catch { setSavedViews([]); }
+    setSelectedViewId(undefined);
+    setLoadedStorageKey(storageKey);
+  }, [storageKey]);
+
+  useEffect(() => {
+    if (loadedStorageKey === storageKey) localStorage.setItem(storageKey, JSON.stringify(savedViews));
+  }, [savedViews, storageKey, loadedStorageKey]);
 
   const filteredConversations = conversations.filter((conversation) => {
     const normalizedSearchTerm = searchTerm.trim().toLowerCase();
@@ -115,11 +153,13 @@ export function InboxPage({
       conversation.username.toLowerCase().includes(normalizedSearchTerm) ||
       (conversation.lastMessage?.toLowerCase().includes(normalizedSearchTerm) ?? false);
     const matchesPlatform =
-      platformFilter === "All" || conversation.platform === platformFilter;
+      filters.platform === "All" || conversation.platform === filters.platform;
     const matchesStatus =
-      statusFilter === "All" || conversation.status === statusFilter;
+      filters.status === "All" || conversation.status === filters.status;
+    const matchesPriority = filters.priority === "All" || conversation.priority === filters.priority;
+    const matchesTag = filters.tag === "All" || conversation.tags?.some((tag) => tag.toLowerCase() === filters.tag.toLowerCase());
 
-    return matchesSearch && matchesPlatform && matchesStatus;
+    return matchesSearch && matchesPlatform && matchesStatus && matchesPriority && matchesTag;
   });
 
   useEffect(() => {
@@ -169,6 +209,36 @@ export function InboxPage({
     setAnalysisState({ data: null, isLoading: false, error: null });
     setAgentReplyState({ data: null, isLoading: false, error: null });
     setAgentActionsState({ data: [], isLoading: false, error: null });
+  }
+
+  function toggleConversationSelection(id: string) {
+    setSelectedConversationIds((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
+  }
+
+  async function handleBulkStatus(status: ConversationStatus) {
+    if (!selectedConversationIds.length) return;
+    setBulkUpdating(true);
+    try {
+      if (isMockMode) setConversations((items) => items.map((item) => selectedConversationIds.includes(item.id) ? { ...item, status } : item));
+      else await bulkUpdateConversationStatus(selectedConversationIds, status);
+      messageApi.success(`Updated ${selectedConversationIds.length} conversations.`);
+      setSelectedConversationIds([]);
+      if (!isMockMode) setConversations(await dataSource.getInbox(organizationId, assigneeFilter === "all" ? undefined : assigneeFilter));
+    } catch { messageApi.error("Unable to update selected conversations."); }
+    finally { setBulkUpdating(false); }
+  }
+
+  async function handleBulkPriority(priority: ConversationPriority) {
+    if (!selectedConversationIds.length) return;
+    setBulkUpdating(true);
+    try {
+      if (isMockMode) setConversations((items) => items.map((item) => selectedConversationIds.includes(item.id) ? { ...item, priority } : item));
+      else await bulkUpdateConversationPriority(selectedConversationIds, priority);
+      messageApi.success(`Updated ${selectedConversationIds.length} conversations.`);
+      setSelectedConversationIds([]);
+      if (!isMockMode) setConversations(await dataSource.getInbox(organizationId, assigneeFilter === "all" ? undefined : assigneeFilter));
+    } catch { messageApi.error("Unable to update selected conversations."); }
+    finally { setBulkUpdating(false); }
   }
 
   async function handleSendMessage(content: string) {
@@ -377,10 +447,11 @@ export function InboxPage({
 
   return (
     <main className="overflow-hidden rounded-lg border border-line bg-surface">
+      {contextHolder}
       <div className="flex flex-col gap-2 border-b border-line px-4 py-3 sm:flex-row sm:items-center sm:px-5">
         <Input.Search
           value={searchTerm}
-          onChange={(event) => setSearchTerm(event.target.value)}
+          onChange={(event) => updateFilter("search", event.target.value)}
           placeholder="Search conversations"
           className="max-w-md flex-1"
           allowClear
@@ -391,7 +462,7 @@ export function InboxPage({
             className="min-w-36"
             aria-label="Filter by assignee"
             value={assigneeFilter}
-            onChange={setAssigneeFilter}
+            onChange={(value) => updateFilter("assignee", value)}
             options={[
               { value: "all", label: "All assignments" },
               { value: "me", label: "Assigned to me" },
@@ -401,8 +472,8 @@ export function InboxPage({
           <Select
             className="min-w-36"
             aria-label="Filter by platform"
-            value={platformFilter}
-            onChange={(value) => setPlatformFilter(value)}
+            value={filters.platform}
+            onChange={(value) => updateFilter("platform", value)}
             options={[
               { value: "All", label: "All platforms" },
               { value: "Instagram", label: "Instagram" },
@@ -416,8 +487,8 @@ export function InboxPage({
           <Select
             className="min-w-32"
             aria-label="Filter by status"
-            value={statusFilter}
-            onChange={(value) => setStatusFilter(value)}
+            value={filters.status}
+            onChange={(value) => updateFilter("status", value)}
             options={[
               { value: "All", label: "All statuses" },
               { value: "Open", label: "Open" },
@@ -426,8 +497,34 @@ export function InboxPage({
               { value: "Resolved", label: "Resolved" },
             ]}
           />
+          <Select className="min-w-32" aria-label="Filter by priority" value={filters.priority}
+            onChange={(value) => updateFilter("priority", value)} options={["All", "Low", "Normal", "High", "Urgent"].map((value) => ({ value, label: value === "All" ? "All priorities" : value }))} />
+          <Select className="min-w-32" aria-label="Filter by tag" value={filters.tag}
+            onChange={(value) => updateFilter("tag", value)} options={[{ value: "All", label: "All tags" }, ...Array.from(new Set(conversations.flatMap((item) => item.tags ?? []))).sort().map((tag) => ({ value: tag, label: tag }))]} />
         </div>
       </div>
+
+      <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2 sm:px-5">
+        <Select className="min-w-48" aria-label="Saved inbox views" placeholder="Saved views" allowClear value={selectedViewId}
+          options={savedViews.map((view) => ({ value: view.id, label: view.name }))}
+          onChange={(id: string | undefined) => { setSelectedViewId(id); const view = savedViews.find((item) => item.id === id); if (view) setFilters(view.filters); }} />
+        <Button size="small" onClick={() => { setViewName(""); setSaveViewOpen(true); }}>Save current view</Button>
+        <Button size="small" disabled={!savedViews.length} onClick={() => {
+          if (selectedViewId) { setSavedViews((views) => views.filter((view) => view.id !== selectedViewId)); setSelectedViewId(undefined); messageApi.success("Saved view removed."); }
+        }}>Remove selected</Button>
+      </div>
+
+      <Modal title="Save inbox view" open={saveViewOpen} okText="Save view" onCancel={() => setSaveViewOpen(false)}
+        onOk={() => {
+          const name = viewName.trim();
+          if (!name) { messageApi.error("Enter a name for this view."); return; }
+          const id = crypto.randomUUID();
+          setSavedViews((views) => [...views.filter((view) => view.name.toLowerCase() !== name.toLowerCase()), { id, name, filters }]);
+          setSelectedViewId(id);
+          setSaveViewOpen(false); messageApi.success("Inbox view saved.");
+        }}>
+        <Input autoFocus maxLength={40} value={viewName} onChange={(event) => setViewName(event.target.value)} placeholder="For example: Urgent Instagram" />
+      </Modal>
 
       <div className="flex items-center justify-between border-b border-line bg-inset px-4 py-1.5 sm:px-5">
         <span className="tnum text-xs text-fg-muted">
@@ -438,9 +535,24 @@ export function InboxPage({
         </Badge>
       </div>
 
+      {selectedConversationIds.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 border-b border-line bg-surface-hover px-4 py-2 sm:px-5">
+          <span className="mr-1 text-xs font-medium text-fg-secondary">{selectedConversationIds.length} selected</span>
+          <Select aria-label="Set selected status" placeholder="Set status" className="w-36" loading={bulkUpdating}
+            options={["Open", "Pending", "Escalated", "Resolved"].map((value) => ({ value, label: value }))}
+            onChange={(value: ConversationStatus) => void handleBulkStatus(value)} />
+          <Select aria-label="Set selected priority" placeholder="Set priority" className="w-36" loading={bulkUpdating}
+            options={["Low", "Normal", "High", "Urgent"].map((value) => ({ value, label: value }))}
+            onChange={(value: ConversationPriority) => void handleBulkPriority(value)} />
+          <Button size="small" type="text" onClick={() => setSelectedConversationIds([])}>Clear selection</Button>
+        </div>
+      )}
+
       <ConversationList
         conversations={filteredConversations}
         onSelect={handleSelectConversation}
+        selectedIds={selectedConversationIds}
+        onToggleSelected={toggleConversationSelection}
       />
     </main>
   );
