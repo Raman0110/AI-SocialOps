@@ -6,7 +6,7 @@ import {
   getPendingAgentActions,
   rejectAgentAction,
 } from "../../../api/agentActions";
-import { getInbox } from "../../../api/conversations";
+import { getAllConversations } from "../../../api/conversations";
 import type { PendingAgentAction } from "../../inbox/types/agentActions";
 import type { InboxConversation } from "../../inbox/types/conversations";
 import { AiActionDetails } from "../components/AiActionDetails";
@@ -214,7 +214,7 @@ export function AiActionsPage({ organizationId }: { organizationId: string }) {
 }
 
 async function fetchAiActions(organizationId: string): Promise<AiAction[]> {
-  const conversations = await getInbox(organizationId);
+  const conversations = await getAllConversations(organizationId);
   const actionsByConversation = await Promise.all(
     conversations.map(async (conversation) => {
       const actions = await getPendingAgentActions(conversation.id);

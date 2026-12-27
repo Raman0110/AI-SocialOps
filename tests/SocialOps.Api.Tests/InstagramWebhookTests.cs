@@ -63,7 +63,7 @@ public sealed class InstagramWebhookTests : IClassFixture<ApiFactory>
         var client = await _factory.CreateClientWithKeyAsync(ApiFactory.KeyA);
         var body = await client.GetStringAsync("/api/conversations");
 
-        return JsonDocument.Parse(body).RootElement.EnumerateArray().ToList();
+        return JsonDocument.Parse(body).RootElement.GetProperty("items").EnumerateArray().ToList();
     }
 
     [Fact]

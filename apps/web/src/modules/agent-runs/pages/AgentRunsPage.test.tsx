@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getAgentRun, getAgentRuns } from "../../../api/agentRuns";
 import { generateAgentReply } from "../../../api/ai";
-import { getInbox } from "../../../api/conversations";
+import { getAllConversations } from "../../../api/conversations";
 import { AgentRunsPage } from "./AgentRunsPage";
 
 vi.mock("../../../api/agentRuns");
@@ -34,7 +34,7 @@ const summary = {
 };
 
 beforeEach(() => {
-  vi.mocked(getInbox).mockResolvedValue([conversation]);
+  vi.mocked(getAllConversations).mockResolvedValue([conversation]);
   vi.mocked(getAgentRuns).mockResolvedValue([summary]);
   vi.mocked(getAgentRun).mockResolvedValue({
     ...summary,

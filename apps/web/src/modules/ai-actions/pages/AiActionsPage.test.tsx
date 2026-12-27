@@ -2,14 +2,14 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { approveAgentAction, getPendingAgentActions } from "../../../api/agentActions";
-import { getInbox } from "../../../api/conversations";
+import { getAllConversations } from "../../../api/conversations";
 import { AiActionsPage } from "./AiActionsPage";
 
 vi.mock("../../../api/agentActions");
 vi.mock("../../../api/conversations");
 
 beforeEach(() => {
-  vi.mocked(getInbox).mockResolvedValue([{
+  vi.mocked(getAllConversations).mockResolvedValue([{
     id: "conversation-1",
     customerName: "Ravi Thapa",
     platform: "WhatsApp",

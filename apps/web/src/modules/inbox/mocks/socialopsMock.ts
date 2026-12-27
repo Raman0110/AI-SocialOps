@@ -2,6 +2,9 @@ import type { PendingAgentAction } from "../types/agentActions";
 import type {
   ConversationDetails,
   InboxConversation,
+  InboxPageResult,
+  InboxQuery,
+  InboxSummary,
   MessageAnalysis,
 } from "../types/conversations";
 import {
@@ -207,6 +210,45 @@ let actions: Record<string, PendingAgentAction[]> = {
 export async function getMockInbox(): Promise<InboxConversation[]> {
   await delay();
   return [...conversations];
+}
+
+// Stands in for the server's filtering and paging.
+export async function queryMockInbox(query: InboxQuery): Promise<InboxPageResult> {
+  const { search, platform, status, priority, tag, assignee, page = 1, pageSize = 25 } = query;
+  const term = search?.trim().toLowerCase();
+  const matches = (await getMockInbox()).filter(
+    (item) =>
+      (!term || [item.customerName, item.username, item.lastMessage ?? ""].some((value) => value.toLowerCase().includes(term))) &&
+      (!platform || item.platform === platform) &&
+      (!status || item.status === status) &&
+      (!priority || item.priority === priority) &&
+      (!tag || Boolean(item.tags?.some((value) => value.toLowerCase() === tag.toLowerCase()))) &&
+      (!assignee || (assignee === "unassigned" ? !item.assignedToUserId : Boolean(item.assignedToUserId))),
+  );
+
+  return { items: matches.slice((page - 1) * pageSize, page * pageSize), total: matches.length, page, pageSize };
+}
+
+export async function getMockInboxSummary(): Promise<InboxSummary> {
+  const items = await getMockInbox();
+  const summary: InboxSummary = { total: items.length, byStatus: {}, byPlatform: {} };
+
+  for (const { status, platform } of items) {
+    summary.byStatus[status] = (summary.byStatus[status] ?? 0) + 1;
+    summary.byPlatform[platform] = (summary.byPlatform[platform] ?? 0) + 1;
+  }
+
+  return summary;
+}
+
+export async function getMockTags(): Promise<string[]> {
+  return [...new Set((await getMockInbox()).flatMap((item) => item.tags ?? []))].sort();
+}
+
+export function updateMockConversations(ids: string[], change: (item: InboxConversation) => Partial<InboxConversation>) {
+  conversations.forEach((item, index) => {
+    if (ids.includes(item.id)) conversations[index] = { ...item, ...change(item) };
+  });
 }
 
 export async function launchMockSandboxScenario(

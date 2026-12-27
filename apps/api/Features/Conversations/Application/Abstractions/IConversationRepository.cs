@@ -19,9 +19,13 @@ namespace SocialOps.Api.Features.Conversations.Application.Abstractions
 
         Task SaveChangesAsync(CancellationToken cancellationToken = default);
 
-        Task<IReadOnlyList<Conversation>> GetInboxAsync(
+        Task<InboxPageResponse> GetInboxAsync(
             Guid organizationId,
-            AssigneeFilter? assigneeFilter = null,
+            InboxQuery query,
             CancellationToken cancellationToken = default);
+
+        Task<InboxSummaryResponse> GetInboxSummaryAsync(Guid organizationId, CancellationToken cancellationToken = default);
+
+        Task<IReadOnlyList<string>> GetTagsAsync(Guid organizationId, CancellationToken cancellationToken = default);
     }
 }

@@ -6,6 +6,7 @@ import { apiInboxReadDataSource } from "../services/inboxReadDataSource";
 import { InboxPage } from "./InboxPage";
 
 const apiUrl = "http://localhost:8080";
+const pageOf = (items: unknown[]) => ({ items, total: items.length, page: 1, pageSize: 25 });
 const organizationId = "00000000-0000-0000-0000-000000000001";
 const conversationId = "10000000-0000-0000-0000-000000000001";
 const outboundMessageId = "20000000-0000-0000-0000-000000000002";
@@ -14,8 +15,9 @@ type Delivery = { deliveryStatus: string; deliveryError: string | null };
 
 function useConversation(getDelivery: () => Delivery | undefined) {
   server.use(
+    http.get(`${apiUrl}/api/conversations/tags`, () => HttpResponse.json([])),
     http.get(`${apiUrl}/api/conversations`, () =>
-      HttpResponse.json([
+      HttpResponse.json(pageOf([
         {
           id: conversationId,
           customerName: "API Customer",
@@ -26,7 +28,7 @@ function useConversation(getDelivery: () => Delivery | undefined) {
           lastMessage: "We are on it",
           lastMessageAt: "2026-10-27T08:35:00Z",
         },
-      ]),
+      ])),
     ),
     http.get(`${apiUrl}/api/conversations/${conversationId}`, () => {
       const delivery = getDelivery();

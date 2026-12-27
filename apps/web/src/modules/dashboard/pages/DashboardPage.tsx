@@ -17,7 +17,7 @@ import {
   type SandboxScenario,
   type SandboxScenarioId,
 } from "../types/sandboxScenarios";
-import type { InboxConversation } from "../../inbox/types/conversations";
+import type { InboxConversation, InboxSummary } from "../../inbox/types/conversations";
 
 interface DashboardPageProps {
   organizationId: string;
@@ -32,7 +32,8 @@ export function DashboardPage({
   onOpenAiActions,
   dataSource = defaultDashboardDataSource,
 }: DashboardPageProps) {
-  const [conversations, setConversations] = useState<InboxConversation[]>([]);
+  const [recent, setRecent] = useState<InboxConversation[]>([]);
+  const [summary, setSummary] = useState<InboxSummary>({ total: 0, byStatus: {}, byPlatform: {} });
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [launchingScenarioId, setLaunchingScenarioId] = useState<SandboxScenarioId | null>(null);
@@ -47,7 +48,9 @@ export function DashboardPage({
     setLoadError(null);
 
     try {
-      setConversations(await dataSource.getInbox(organizationId));
+      const [nextSummary, nextRecent] = await Promise.all([dataSource.getSummary(), dataSource.getRecent(organizationId)]);
+      setSummary(nextSummary);
+      setRecent(nextRecent);
     } catch {
       setLoadError("Unable to load dashboard data. Confirm the API is running and your API key is valid.");
     } finally {
@@ -62,10 +65,11 @@ export function DashboardPage({
 
     async function loadDashboard() {
       try {
-        const result = await dataSource.getInbox(organizationId);
+        const [nextSummary, nextRecent] = await Promise.all([dataSource.getSummary(), dataSource.getRecent(organizationId)]);
 
         if (active) {
-          setConversations(result);
+          setSummary(nextSummary);
+          setRecent(nextRecent);
           setLoadError(null);
         }
       } catch {
@@ -111,31 +115,24 @@ export function DashboardPage({
     }
   };
 
-  const stats = useMemo(() => {
-    const open = conversations.filter(({ status }) =>
-      status === "Open" || status === "Pending" || status === "Escalated").length;
-    const resolved = conversations.filter(({ status }) => status === "Resolved").length;
-    const escalated = conversations.filter(({ status }) => status === "Escalated").length;
+  const pendingCount = summary.byStatus.Pending ?? 0;
+  const escalatedCount = summary.byStatus.Escalated ?? 0;
+  const resolvedCount = summary.byStatus.Resolved ?? 0;
+  const openCount = (summary.byStatus.Open ?? 0) + pendingCount + escalatedCount;
+  const activeCount = summary.total - resolvedCount;
+  const totalConversations = summary.total;
 
-    return [
-      { label: "Total conversations", value: String(conversations.length), hint: "All conversations across connected channels." },
-      { label: "Open conversations", value: String(open), hint: "Conversations that are open, pending, or escalated." },
-      { label: "Resolved", value: String(resolved), hint: "Conversations marked resolved." },
-      { label: "Escalated", value: String(escalated), hint: "Conversations escalated to a human agent." },
-    ];
-  }, [conversations]);
+  const stats = [
+    { label: "Total conversations", value: String(summary.total), hint: "All conversations across connected channels." },
+    { label: "Open conversations", value: String(openCount), hint: "Conversations that are open, pending, or escalated." },
+    { label: "Resolved", value: String(resolvedCount), hint: "Conversations marked resolved." },
+    { label: "Escalated", value: String(escalatedCount), hint: "Conversations escalated to a human agent." },
+  ];
 
-  const channels = useMemo(() => {
-    return Object.entries(
-      conversations.reduce<Record<string, number>>((counts, conversation) => {
-        counts[conversation.platform] = (counts[conversation.platform] ?? 0) + 1;
-        return counts;
-      }, {}),
-    ).map(([label, value]) => ({ label, value }));
-  }, [conversations]);
+  const channels = Object.entries(summary.byPlatform).map(([label, value]) => ({ label, value }));
 
   const recentActivity = useMemo(() => {
-    return conversations.slice(0, 3).map((conversation) => ({
+    return recent.map((conversation) => ({
       customer: conversation.customerName,
       detail: conversation.lastMessage ?? "No messages yet",
       time: conversation.lastMessageAt
@@ -143,12 +140,7 @@ export function DashboardPage({
         : "—",
       status: conversation.status,
     }));
-  }, [conversations]);
-
-  const activeCount = conversations.filter(({ status }) => status !== "Resolved").length;
-  const pendingCount = conversations.filter(({ status }) => status === "Pending").length;
-  const escalatedCount = conversations.filter(({ status }) => status === "Escalated").length;
-  const totalConversations = conversations.length;
+  }, [recent]);
 
   const maxChannel = Math.max(1, ...channels.map((channel) => channel.value));
 

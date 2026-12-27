@@ -61,6 +61,30 @@ export interface InboxConversation {
   tags?: string[];
 }
 
+export interface InboxQuery {
+  search?: string;
+  platform?: SocialPlatform;
+  status?: ConversationStatus;
+  priority?: ConversationPriority;
+  tag?: string;
+  assignee?: string;
+  page?: number;
+  pageSize?: number;
+}
+
+export interface InboxPageResult {
+  items: InboxConversation[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface InboxSummary {
+  total: number;
+  byStatus: Partial<Record<ConversationStatus, number>>;
+  byPlatform: Partial<Record<SocialPlatform, number>>;
+}
+
 export interface ConversationMessage {
   id: string;
   direction: MessageDirection;

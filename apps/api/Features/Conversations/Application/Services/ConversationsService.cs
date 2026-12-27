@@ -109,36 +109,17 @@ namespace SocialOps.Api.Features.Conversations.Application.Services
                 conversation.CreatedAt);
         }
 
-        public async Task<IReadOnlyList<GetInboxResponse>> GetAsync(
+        public Task<InboxPageResponse> GetAsync(
             Guid organizationId,
-            AssigneeFilter? assigneeFilter = null,
-            CancellationToken cancellationToken = default)
-        {
-            var conversations = await _conversationRepository.GetInboxAsync(organizationId, assigneeFilter, cancellationToken);
+            InboxQuery query,
+            CancellationToken cancellationToken = default) =>
+            _conversationRepository.GetInboxAsync(organizationId, query, cancellationToken);
 
-            return conversations.Select(conversation =>
-                {
-                    var lastMessage = conversation.Messages
-                        .OrderByDescending(x => x.SentAt)
-                        .FirstOrDefault();
+        public Task<InboxSummaryResponse> GetSummaryAsync(Guid organizationId, CancellationToken cancellationToken = default) =>
+            _conversationRepository.GetInboxSummaryAsync(organizationId, cancellationToken);
 
-                    return new GetInboxResponse(
-                        conversation.Id,
-                        conversation.Customer.Name,
-                        conversation.SocialIdentity.Platform,
-                        conversation.SocialIdentity.Username,
-                        conversation.SocialAccount.DisplayName,
-                        conversation.Status,
-                        lastMessage?.Content,
-                        lastMessage?.SentAt,
-                        conversation.AssignedToUserId,
-                        conversation.AssignedToUser?.Name,
-                        conversation.Priority,
-                        conversation.Tags
-                    );
-                })
-                .ToList();
-        }
+        public Task<IReadOnlyList<string>> GetTagsAsync(Guid organizationId, CancellationToken cancellationToken = default) =>
+            _conversationRepository.GetTagsAsync(organizationId, cancellationToken);
 
         public async Task<GetConversationResponse?> GetByIdAsync(
         Guid id,

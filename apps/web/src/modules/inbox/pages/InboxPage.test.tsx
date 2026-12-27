@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { InboxPage } from "./InboxPage";
@@ -23,8 +23,8 @@ describe("InboxPage", () => {
       target: { value: "sophia" },
     });
 
+    await waitFor(() => expect(screen.queryByText("Ravi Thapa")).not.toBeInTheDocument());
     expect(screen.getByText("Sophia Lee")).toBeInTheDocument();
-    expect(screen.queryByText("Ravi Thapa")).not.toBeInTheDocument();
   });
 
   it("opens a conversation in a full-page view and returns to the inbox", async () => {
@@ -56,7 +56,7 @@ describe("InboxPage", () => {
     expect(screen.queryByRole("heading", { name: "AI Analysis" })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /back to inbox/i }));
-    expect(screen.getByText("Ravi Thapa")).toBeInTheDocument();
+    expect(await screen.findByText("Ravi Thapa")).toBeInTheDocument();
   }, 30_000);
 
   it("opens the conversation another page linked to", async () => {
