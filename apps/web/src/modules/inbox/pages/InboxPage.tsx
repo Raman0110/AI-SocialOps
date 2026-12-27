@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
-import { Alert, Button, Input, Modal, Select, message } from "antd";
+import { Alert, Button, Input, Modal, Pagination, Select, message } from "antd";
 import { Badge, SkeletonRows } from "../../../shared/ui";
 
 import {
   addMockMessage,
   analyzeMockConversation,
   generateMockAgentReply,
-  getMockInbox,
   getMockPendingActions,
   resolveMockPendingAction,
+  updateMockConversations,
 } from "../mocks/socialopsMock";
 
 import type {
@@ -16,6 +16,7 @@ import type {
   ConversationPriority,
   ConversationDetails,
   InboxConversation,
+  InboxPageResult,
   MessageAnalysis,
   SocialPlatform,
   AssignableMember,
@@ -63,6 +64,8 @@ interface InboxFilters {
 }
 interface SavedInboxView { id: string; name: string; filters: InboxFilters }
 
+const PAGE_SIZE = 25;
+const SEARCH_DELAY_MS = 300;
 const defaultFilters: InboxFilters = { search: "", platform: "All", status: "All", assignee: "all", priority: "All", tag: "All" };
 
 export type AnalysisState = {
@@ -94,7 +97,11 @@ export function InboxPage({
   dataSource = defaultInboxReadDataSource,
   initialConversationId = null,
 }: InboxPageProps) {
-  const [conversations, setConversations] = useState<InboxConversation[]>([]);
+  const [result, setResult] = useState<InboxPageResult | null>(null);
+  const [page, setPage] = useState(1);
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
+  const [tags, setTags] = useState<string[]>([]);
 
   const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null);
   const [selectedConversationIds, setSelectedConversationIds] = useState<string[]>([]);
@@ -122,8 +129,6 @@ export function InboxPage({
     error: null,
   });
 
-  const [loading, setLoading] = useState(true);
-
   const [error, setError] = useState<string | null>(null);
 
   const [filters, setFilters] = useState<InboxFilters>(defaultFilters);
@@ -135,7 +140,16 @@ export function InboxPage({
   const [messageApi, contextHolder] = message.useMessage();
   const searchTerm = filters.search;
   const assigneeFilter = filters.assignee;
-  const updateFilter = <K extends keyof InboxFilters>(key: K, value: InboxFilters[K]) => setFilters((current) => ({ ...current, [key]: value }));
+  const conversations = result?.items ?? [];
+  const total = result?.total ?? 0;
+  // Bulk actions must only ever touch rows the user can see, so moving away drops the selection.
+  function showResults(nextFilters: InboxFilters, nextPage = 1) {
+    setFilters(nextFilters);
+    setPage(nextPage);
+    setSelectedConversationIds([]);
+  }
+  const updateFilter = <K extends keyof InboxFilters>(key: K, value: InboxFilters[K]) => showResults({ ...filters, [key]: value });
+  const reload = () => setRefreshKey((key) => key + 1);
   const isMockMode = dataSource.mode === "mock";
 
   const storageKey = `socialops:inbox-views:${organizationId}`;
@@ -157,42 +171,60 @@ export function InboxPage({
     void getAssignableMembers().then(setAssignableMembers).catch(() => messageApi.error("Unable to load workspace members."));
   }, [isMockMode, messageApi]);
 
-  const filteredConversations = conversations.filter((conversation) => {
-    const normalizedSearchTerm = searchTerm.trim().toLowerCase();
-    const matchesSearch =
-      !normalizedSearchTerm ||
-      conversation.customerName.toLowerCase().includes(normalizedSearchTerm) ||
-      conversation.username.toLowerCase().includes(normalizedSearchTerm) ||
-      (conversation.lastMessage?.toLowerCase().includes(normalizedSearchTerm) ?? false);
-    const matchesPlatform =
-      filters.platform === "All" || conversation.platform === filters.platform;
-    const matchesStatus =
-      filters.status === "All" || conversation.status === filters.status;
-    const matchesPriority = filters.priority === "All" || conversation.priority === filters.priority;
-    const matchesTag = filters.tag === "All" || conversation.tags?.some((tag) => tag.toLowerCase() === filters.tag.toLowerCase());
+  // Wait for a pause in typing before asking the server.
+  const [debouncedSearch, setDebouncedSearch] = useState(searchTerm);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedSearch(searchTerm), SEARCH_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [searchTerm]);
 
-    return matchesSearch && matchesPlatform && matchesStatus && matchesPriority && matchesTag;
-  });
+  const { platform, status, priority, tag } = filters;
 
   useEffect(() => {
+    // Ignore a slower response for filters the user has already changed.
+    let current = true;
+
     async function loadInbox() {
+      setRefreshing(true);
       try {
-        setLoading(true);
+        const next = await dataSource.getInbox(organizationId, {
+          search: debouncedSearch.trim() || undefined,
+          platform: platform === "All" ? undefined : platform,
+          status: status === "All" ? undefined : status,
+          priority: priority === "All" ? undefined : priority,
+          tag: tag === "All" ? undefined : tag,
+          assignee: assigneeFilter === "all" ? undefined : assigneeFilter,
+          page,
+          pageSize: PAGE_SIZE,
+        });
+        if (!current) return;
 
+        // The last row of this page may have just left the filter.
+        if (!next.items.length && next.total && page > 1) {
+          setPage(Math.ceil(next.total / PAGE_SIZE));
+          return;
+        }
+
+        setResult(next);
         setError(null);
-        const result = await dataSource.getInbox(organizationId, assigneeFilter === "all" ? undefined : assigneeFilter);
-
-        setConversations(result);
-
       } catch (loadError) {
-        setError(getInboxErrorMessage(loadError));
+        if (current) setError(getInboxErrorMessage(loadError));
       } finally {
-        setLoading(false);
+        if (current) setRefreshing(false);
       }
     }
 
-    loadInbox();
-  }, [dataSource, organizationId, assigneeFilter]);
+    void loadInbox();
+
+    return () => {
+      current = false;
+    };
+  }, [dataSource, organizationId, debouncedSearch, platform, status, priority, tag, assigneeFilter, page, refreshKey]);
+
+  useEffect(() => {
+    // Only feeds the tag filter's options, so the inbox stays usable without them.
+    void dataSource.getTags().then(setTags).catch(() => setTags([]));
+  }, [dataSource, organizationId, refreshKey]);
 
   useEffect(() => {
     if (initialConversationId) void handleSelectConversation(initialConversationId);
@@ -227,11 +259,13 @@ export function InboxPage({
     setAnalysisState({ data: null, isLoading: false, error: null });
     setAgentReplyState({ data: null, isLoading: false, error: null });
     setAgentActionsState({ data: [], isLoading: false, error: null });
+    // Edits made in the conversation can move it in or out of the current filters.
+    reload();
   }
 
   function handleConversationUpdated(updates: Partial<Pick<InboxConversation, "status" | "priority" | "tags" | "assignedToUserId" | "assignedToName">>) {
     if (!selectedConversationId) return;
-    setConversations((current) => current.map((item) => item.id === selectedConversationId ? { ...item, ...updates } : item));
+    if (isMockMode) updateMockConversations([selectedConversationId], () => updates);
     setSelectedConversation((current) => current?.id === selectedConversationId ? { ...current, ...updates } : current);
   }
 
@@ -243,11 +277,11 @@ export function InboxPage({
     if (!selectedConversationIds.length) return;
     setBulkUpdating(true);
     try {
-      if (isMockMode) setConversations((items) => items.map((item) => selectedConversationIds.includes(item.id) ? { ...item, status } : item));
+      if (isMockMode) updateMockConversations(selectedConversationIds, () => ({ status }));
       else await bulkUpdateConversationStatus(selectedConversationIds, status);
       messageApi.success(`Updated ${selectedConversationIds.length} conversations.`);
       setSelectedConversationIds([]);
-      if (!isMockMode) setConversations(await dataSource.getInbox(organizationId, assigneeFilter === "all" ? undefined : assigneeFilter));
+      reload();
     } catch { messageApi.error("Unable to update selected conversations."); }
     finally { setBulkUpdating(false); }
   }
@@ -256,11 +290,11 @@ export function InboxPage({
     if (!selectedConversationIds.length) return;
     setBulkUpdating(true);
     try {
-      if (isMockMode) setConversations((items) => items.map((item) => selectedConversationIds.includes(item.id) ? { ...item, priority } : item));
+      if (isMockMode) updateMockConversations(selectedConversationIds, () => ({ priority }));
       else await bulkUpdateConversationPriority(selectedConversationIds, priority);
       messageApi.success(`Updated ${selectedConversationIds.length} conversations.`);
       setSelectedConversationIds([]);
-      if (!isMockMode) setConversations(await dataSource.getInbox(organizationId, assigneeFilter === "all" ? undefined : assigneeFilter));
+      reload();
     } catch { messageApi.error("Unable to update selected conversations."); }
     finally { setBulkUpdating(false); }
   }
@@ -272,7 +306,7 @@ export function InboxPage({
       await bulkAssignConversations(selectedConversationIds, value === "__unassign__" ? null : value);
       messageApi.success(value === "__unassign__" ? `Unassigned ${selectedConversationIds.length} conversations.` : `Assigned ${selectedConversationIds.length} conversations.`);
       setSelectedConversationIds([]);
-      setConversations(await dataSource.getInbox(organizationId, assigneeFilter === "all" ? undefined : assigneeFilter));
+      reload();
     } catch { messageApi.error("Unable to update selected assignments."); }
     finally { setBulkUpdating(false); }
   }
@@ -287,18 +321,17 @@ export function InboxPage({
         if (operation === "Add" && conversations.some((item) => selectedConversationIds.includes(item.id)
           && !(item.tags ?? []).some((value) => value.toLowerCase() === tag.toLowerCase())
           && (item.tags?.length ?? 0) >= 10)) throw new Error("Tag limit reached.");
-        setConversations((items) => items.map((item) => {
-          if (!selectedConversationIds.includes(item.id)) return item;
+        updateMockConversations(selectedConversationIds, (item) => {
           const current = item.tags ?? [];
           const next = operation === "Add"
             ? current.some((value) => value.toLowerCase() === tag.toLowerCase()) ? current : [...current, tag]
             : current.filter((value) => value.toLowerCase() !== tag.toLowerCase());
-          return { ...item, tags: next };
-        }));
+          return { tags: next };
+        });
       } else {
         await bulkUpdateConversationTag(selectedConversationIds, tag, operation);
-        setConversations(await dataSource.getInbox(organizationId, assigneeFilter === "all" ? undefined : assigneeFilter));
       }
+      reload();
       messageApi.success(`${operation === "Add" ? "Added" : "Removed"} tag ${tag} on selected conversations.`);
       setSelectedConversationIds([]);
       setBulkTagDraft("");
@@ -314,7 +347,7 @@ export function InboxPage({
     if (isMockMode) {
       const updatedConversation = await addMockMessage(selectedConversationId, content);
       setSelectedConversation(updatedConversation);
-      setConversations(await getMockInbox());
+      reload();
       return;
     }
 
@@ -339,13 +372,8 @@ export function InboxPage({
   }
 
   async function refreshConversation(conversationId: string) {
-    const [updatedConversation, updatedInbox] = await Promise.all([
-      dataSource.getConversation(conversationId),
-      dataSource.getInbox(organizationId),
-    ]);
-
-    setSelectedConversation(updatedConversation);
-    setConversations(updatedInbox);
+    setSelectedConversation(await dataSource.getConversation(conversationId));
+    reload();
   }
 
   async function handleAnalyzeMessage() {
@@ -472,7 +500,7 @@ export function InboxPage({
     }
   }
 
-  if (loading) {
+  if (!result && !error) {
     return (
       <main className="overflow-hidden rounded-lg border border-line bg-surface" aria-busy="true">
         <span className="sr-only">Loading inbox...</span>
@@ -481,7 +509,7 @@ export function InboxPage({
     );
   }
 
-  if (error) {
+  if (error && !result && !selectedConversationId) {
     return (
       <div className="mx-auto max-w-xl pt-10">
         <Alert showIcon type="error" title={error} />
@@ -514,6 +542,7 @@ export function InboxPage({
   return (
     <main className="overflow-hidden rounded-lg border border-line bg-surface">
       {contextHolder}
+      {error && <Alert banner type="error" title={error} />}
       <div className="flex flex-col gap-2 border-b border-line px-4 py-3 sm:flex-row sm:items-center sm:px-5">
         <Input.Search
           value={searchTerm}
@@ -566,14 +595,14 @@ export function InboxPage({
           <Select className="min-w-32" aria-label="Filter by priority" value={filters.priority}
             onChange={(value) => updateFilter("priority", value)} options={["All", "Low", "Normal", "High", "Urgent"].map((value) => ({ value, label: value === "All" ? "All priorities" : value }))} />
           <Select className="min-w-32" aria-label="Filter by tag" value={filters.tag}
-            onChange={(value) => updateFilter("tag", value)} options={[{ value: "All", label: "All tags" }, ...Array.from(new Set(conversations.flatMap((item) => item.tags ?? []))).sort().map((tag) => ({ value: tag, label: tag }))]} />
+            onChange={(value) => updateFilter("tag", value)} options={[{ value: "All", label: "All tags" }, ...Array.from(new Set([...tags, ...(filters.tag === "All" ? [] : [filters.tag])])).map((tag) => ({ value: tag, label: tag }))]} />
         </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2 sm:px-5">
         <Select className="min-w-48" aria-label="Saved inbox views" placeholder="Saved views" allowClear value={selectedViewId}
           options={savedViews.map((view) => ({ value: view.id, label: view.name }))}
-          onChange={(id: string | undefined) => { setSelectedViewId(id); const view = savedViews.find((item) => item.id === id); if (view) setFilters(view.filters); }} />
+          onChange={(id: string | undefined) => { setSelectedViewId(id); const view = savedViews.find((item) => item.id === id); if (view) showResults(view.filters); }} />
         <Button size="small" onClick={() => { setViewName(""); setSaveViewOpen(true); }}>Save current view</Button>
         <Button size="small" disabled={!savedViews.length} onClick={() => {
           if (selectedViewId) { setSavedViews((views) => views.filter((view) => view.id !== selectedViewId)); setSelectedViewId(undefined); messageApi.success("Saved view removed."); }
@@ -593,8 +622,8 @@ export function InboxPage({
       </Modal>
 
       <div className="flex items-center justify-between border-b border-line bg-inset px-4 py-1.5 sm:px-5">
-        <span className="tnum text-xs text-fg-muted">
-          {filteredConversations.length} of {conversations.length} conversations
+        <span className="tnum text-xs text-fg-muted" aria-live="polite">
+          {conversations.length} of {total} conversations{refreshing && " · Updating..."}
         </span>
         <Badge tone={isMockMode ? "neutral" : "success"} icon={<span className={`size-1.5 rounded-full ${isMockMode ? "bg-fg-muted" : "bg-success"}`} />}>
           {isMockMode ? "Mock mode" : "Live API"}
@@ -622,11 +651,18 @@ export function InboxPage({
       )}
 
       <ConversationList
-        conversations={filteredConversations}
+        conversations={conversations}
         onSelect={handleSelectConversation}
         selectedIds={selectedConversationIds}
         onToggleSelected={toggleConversationSelection}
       />
+
+      {total > PAGE_SIZE && (
+        <div className="flex justify-end border-t border-line px-4 py-2 sm:px-5">
+          <Pagination size="small" current={page} pageSize={PAGE_SIZE} total={total} showSizeChanger={false}
+            onChange={(next) => showResults(filters, next)} />
+        </div>
+      )}
     </main>
   );
 }

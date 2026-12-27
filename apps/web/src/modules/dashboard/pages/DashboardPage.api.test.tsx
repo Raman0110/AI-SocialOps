@@ -35,14 +35,19 @@ describe("DashboardPage API integration", () => {
         expect(request.headers.get("Authorization")).toBe("Bearer test-token");
         expect(request.headers.get("X-Api-Key")).toBeNull();
 
-        return HttpResponse.json([
+        const items = [
           conversation("conversation-1", "Maya Sharma", "Open", "Instagram"),
           conversation("conversation-2", "Ravi Thapa", "Pending", "WhatsApp"),
           ...(inboxRequestCount > 1
             ? [conversation("conversation-3", "Anisha Rai", "Open", "Instagram")]
             : []),
-        ]);
+        ];
+
+        return HttpResponse.json({ items, total: items.length, page: 1, pageSize: 3 });
       }),
+      http.get(`${apiUrl}/api/conversations/summary`, () =>
+        HttpResponse.json({ total: 2, byStatus: { Open: 1, Pending: 1 }, byPlatform: { Instagram: 1, WhatsApp: 1 } }),
+      ),
       http.post(`${apiUrl}/api/webhooks/instagram/sandbox`, async ({ request }) => {
         webhookPayload = await request.json() as Record<string, unknown>;
         webhookMessageId = webhookPayload.messageId;

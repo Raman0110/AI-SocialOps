@@ -9,6 +9,7 @@ using SocialOps.Api.Features.Conversations.Application.Dtos;
 using SocialOps.Api.Features.Conversations.Application.Services;
 using SocialOps.Api.Features.Conversations.Application.GenerateAgentReply;
 using SocialOps.Api.Features.Conversations.Domain;
+using SocialOps.Api.Features.SocialAccounts.Domain;
 using SocialOps.Api.Shared.Auth;
 using SocialOps.Api.Shared.Tenancy;
 
@@ -117,10 +118,17 @@ public sealed class ConversationsController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<ActionResult<IReadOnlyList<GetInboxResponse>>> GetInbox(
+    public async Task<ActionResult<InboxPageResponse>> GetInbox(
         [FromQuery] Guid? organizationId,
         [FromQuery] string? assignee,
-        CancellationToken cancellationToken)
+        [FromQuery] string? search,
+        [FromQuery] SocialPlatform? platform,
+        [FromQuery] ConversationStatus? status,
+        [FromQuery] ConversationPriority? priority,
+        [FromQuery] string? tag,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = InboxQuery.DefaultPageSize,
+        CancellationToken cancellationToken = default)
     {
         var tenantOrganizationId = _tenantContext.RequireOrganizationId();
 
@@ -138,10 +146,19 @@ public sealed class ConversationsController : ControllerBase
             return ValidationProblem(ModelState);
         }
 
-        var response = await _conversationService.GetAsync(tenantOrganizationId, assigneeFilter, cancellationToken);
+        var query = new InboxQuery(search, platform, status, priority, tag, assigneeFilter, page, pageSize);
+        var response = await _conversationService.GetAsync(tenantOrganizationId, query, cancellationToken);
 
         return Ok(response);
     }
+
+    [HttpGet("summary")]
+    public async Task<ActionResult<InboxSummaryResponse>> GetSummary(CancellationToken cancellationToken) =>
+        Ok(await _conversationService.GetSummaryAsync(_tenantContext.RequireOrganizationId(), cancellationToken));
+
+    [HttpGet("tags")]
+    public async Task<ActionResult<IReadOnlyList<string>>> GetTags(CancellationToken cancellationToken) =>
+        Ok(await _conversationService.GetTagsAsync(_tenantContext.RequireOrganizationId(), cancellationToken));
 
     [HttpGet("assignees")]
     public async Task<ActionResult<IReadOnlyList<AssignableMemberResponse>>> GetAssignees(CancellationToken cancellationToken)

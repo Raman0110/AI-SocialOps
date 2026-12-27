@@ -3,7 +3,7 @@ import { Alert, Input, Select, message } from "antd";
 import { SkeletonRows } from "../../../shared/ui";
 import { getAgentRun, getAgentRuns } from "../../../api/agentRuns";
 import { generateAgentReply } from "../../../api/ai";
-import { getInbox } from "../../../api/conversations";
+import { getAllConversations } from "../../../api/conversations";
 import type { InboxConversation } from "../../inbox/types/conversations";
 import { AgentRunDetails } from "../components/AgentRunDetails";
 import { AgentRunsTable } from "../components/AgentRunsTable";
@@ -193,7 +193,7 @@ export function AgentRunsPage({ organizationId }: { organizationId: string }) {
 }
 
 async function loadAgentRuns(organizationId: string): Promise<AgentRun[]> {
-  const conversations = await getInbox(organizationId);
+  const conversations = await getAllConversations(organizationId);
   const runsByConversation = await Promise.all(
     conversations.map(async (conversation) => {
       const summaries = await getAgentRuns(conversation.id, organizationId);

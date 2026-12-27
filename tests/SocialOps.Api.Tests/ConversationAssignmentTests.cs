@@ -202,8 +202,8 @@ public sealed class ConversationAssignmentTests : IDisposable
     private static Task<HttpResponseMessage> AssignAsync(HttpClient client, Guid conversationId, Guid userId) =>
         client.PutAsJsonAsync($"/api/conversations/{conversationId}/assignee", new { userId });
 
-    private static async Task<List<GetInboxResponse>> InboxAsync(HttpClient client, string query = "") =>
-        (await client.GetFromJsonAsync<List<GetInboxResponse>>($"/api/conversations{query}", Json))!;
+    private static async Task<IReadOnlyList<GetInboxResponse>> InboxAsync(HttpClient client, string query = "") =>
+        (await client.GetFromJsonAsync<InboxPageResponse>($"/api/conversations{query}", Json))!.Items;
 
     private async Task<MembershipResponse> AddMemberAsync(string adminKey, string email, string role)
     {
