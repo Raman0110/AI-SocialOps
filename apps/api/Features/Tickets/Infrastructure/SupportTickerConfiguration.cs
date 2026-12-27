@@ -26,6 +26,10 @@ public sealed class SupportTicketConfiguration : IEntityTypeConfiguration<Suppor
         .HasConversion<string>()
         .HasMaxLength(50);
 
+    builder.HasOne(x => x.AssignedToUser)
+        .WithMany()
+        .HasForeignKey(x => x.AssignedToUserId);
+
     builder.HasIndex(x => new
     {
       x.OrganizationId,

@@ -144,7 +144,7 @@ public sealed class MembershipService
 
         if (nextRole == MembershipRole.Viewer)
         {
-            await UnassignConversationsAsync(organizationId, membership.UserId, cancellationToken);
+            await UnassignWorkAsync(organizationId, membership.UserId, cancellationToken);
         }
 
         if (previousRole != nextRole)
@@ -187,7 +187,7 @@ public sealed class MembershipService
             await EnsureAnotherOwnerExistsAsync(organizationId, membership.Id, cancellationToken);
         }
 
-        await UnassignConversationsAsync(organizationId, membership.UserId, cancellationToken);
+        await UnassignWorkAsync(organizationId, membership.UserId, cancellationToken);
         _dbContext.OrganizationAuditEvents.Add(new OrganizationAuditEvent
         {
             Id = Guid.NewGuid(), OrganizationId = organizationId, ActorUserId = requesterUserId,
@@ -198,7 +198,7 @@ public sealed class MembershipService
     }
 
     // Tracked changes, so they commit together with the membership change.
-    private async Task UnassignConversationsAsync(
+    private async Task UnassignWorkAsync(
         Guid organizationId,
         Guid userId,
         CancellationToken cancellationToken)
@@ -210,6 +210,15 @@ public sealed class MembershipService
         foreach (var conversation in conversations)
         {
             conversation.AssignedToUserId = null;
+        }
+
+        var tickets = await _dbContext.SupportTickets
+            .Where(x => x.OrganizationId == organizationId && x.AssignedToUserId == userId)
+            .ToListAsync(cancellationToken);
+
+        foreach (var ticket in tickets)
+        {
+            ticket.AssignedToUserId = null;
         }
     }
 

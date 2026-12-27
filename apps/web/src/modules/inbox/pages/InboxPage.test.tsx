@@ -58,4 +58,17 @@ describe("InboxPage", () => {
     fireEvent.click(screen.getByRole("button", { name: /back to inbox/i }));
     expect(screen.getByText("Ravi Thapa")).toBeInTheDocument();
   }, 30_000);
+
+  it("opens the conversation another page linked to", async () => {
+    render(
+      <InboxPage
+        organizationId="00000000-0000-0000-0000-000000000001"
+        dataSource={mockInboxReadDataSource}
+        initialConversationId="conv-maya"
+      />
+    );
+
+    expect(await screen.findByText(/express delivery available/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /back to inbox/i })).toBeInTheDocument();
+  }, 30_000);
 });

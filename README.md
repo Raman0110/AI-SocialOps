@@ -15,6 +15,7 @@ Sensitive actions remain under application policy and human approval.
 - Knowledge-grounded reply generation using organization-specific FAQs and policies
 - Tool-calling agent with customer context, conversation history, and knowledge search
 - Human approval or rejection of proposed support-ticket actions
+- Support ticket list with status, assignee, and a link back to the conversation
 - Persistent agent runs and individual tool-execution audit records
 - API-key authentication, tenant isolation, and role-based authorization
 - Password login, JWT sessions, multi-workspace memberships, and workspace switching

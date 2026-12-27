@@ -56,6 +56,7 @@ import {
   X,
   type LucideIcon,
   type LucideProps,
+  Ticket,
 } from "lucide-react";
 
 function wrap(Icon: LucideIcon, name: string) {
@@ -100,6 +101,7 @@ export const PhoneOutlined = wrap(Phone, "PhoneOutlined");
 export const PlayCircleOutlined = wrap(Play, "PlayCircleOutlined");
 export const PlusOutlined = wrap(Plus, "PlusOutlined");
 export const ReloadOutlined = wrap(RefreshCw, "ReloadOutlined");
+export const ProfileOutlined = wrap(Ticket, "ProfileOutlined");
 export const RobotOutlined = wrap(Bot, "RobotOutlined");
 export const SettingOutlined = wrap(Settings, "SettingOutlined");
 export const TeamOutlined = wrap(Users, "TeamOutlined");

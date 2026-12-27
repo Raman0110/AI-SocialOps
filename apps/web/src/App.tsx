@@ -4,6 +4,7 @@ import { AiActionsPage } from "./modules/ai-actions/pages/AiActionsPage";
 import { CustomersPage } from "./modules/customers/pages/CustomersPage";
 import { DashboardPage } from "./modules/dashboard/pages/DashboardPage";
 import { KnowledgePage } from "./modules/knowledge/pages/KnowledgePage";
+import { TicketsPage } from "./modules/tickets/pages/TicketsPage";
 import { InboxPage } from "./modules/inbox/pages/InboxPage";
 import { SocialAccountsPage } from "./modules/social-accounts/pages/SocialAccountsPage";
 import { AppLayout } from "./shared/layout";
@@ -16,6 +17,8 @@ import { OrganizationSettingsPage } from "./modules/settings/pages/OrganizationS
 
 function App() {
   const [activeKey, setActiveKey] = useState<NavKey>("dashboard");
+  // Set when another page links to a conversation; the inbox opens it on arrival.
+  const [linkedConversationId, setLinkedConversationId] = useState<string | null>(null);
   const [workspaceModalOpen, setWorkspaceModalOpen] = useState(false);
   const { session, login, logout, switchOrganization, createOrganization } = useAuth();
   const organizationId = session?.organization.id ?? "";
@@ -29,6 +32,10 @@ function App() {
     },
     inbox: {
       title: "Inbox",
+    },
+    tickets: {
+      title: "Tickets",
+      description: "Support tickets created from approved agent actions",
     },
     customers: {
       title: "Customers",
@@ -80,6 +87,7 @@ function App() {
           if (
             key === "dashboard" ||
             key === "inbox" ||
+            key === "tickets" ||
             key === "customers" ||
             key === "ai-actions" ||
             key === "agent-runs" ||
@@ -87,6 +95,7 @@ function App() {
             key === "social-accounts" ||
             key === "settings"
           ) {
+            setLinkedConversationId(null);
             setActiveKey(key);
           }
         }}
@@ -94,11 +103,20 @@ function App() {
         {activeKey === "dashboard" ? (
           <DashboardPage
             organizationId={organizationId}
-            onOpenInbox={() => setActiveKey("inbox")}
+            onOpenInbox={() => { setLinkedConversationId(null); setActiveKey("inbox"); }}
             onOpenAiActions={() => setActiveKey("ai-actions")}
           />
         ) : activeKey === "customers" ? (
-          <CustomersPage onOpenInbox={() => setActiveKey("inbox")} />
+          <CustomersPage onOpenInbox={() => { setLinkedConversationId(null); setActiveKey("inbox"); }} />
+        ) : activeKey === "tickets" ? (
+          <TicketsPage
+            key={organizationId}
+            canEdit={session.organization.role !== "Viewer"}
+            onOpenConversation={(conversationId) => {
+              setLinkedConversationId(conversationId);
+              setActiveKey("inbox");
+            }}
+          />
         ) : activeKey === "social-accounts" ? (
           <SocialAccountsPage />
         ) : activeKey === "ai-actions" ? (
@@ -114,7 +132,7 @@ function App() {
             organizationName={session.organization.name}
           />
         ) : (
-          <InboxPage organizationId={organizationId} />
+          <InboxPage organizationId={organizationId} initialConversationId={linkedConversationId} />
         )}
         </AppLayout>
         <WorkspaceModal

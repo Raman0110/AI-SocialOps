@@ -10,6 +10,7 @@ import {
   LogoutOutlined,
   MenuOutlined,
   MessageOutlined,
+  ProfileOutlined,
   RobotOutlined,
   SettingOutlined,
   TeamOutlined,
@@ -30,6 +31,7 @@ const NAV_GROUPS = [
     title: "Conversations",
     items: [
       { key: "inbox", label: "Inbox", icon: <MessageOutlined /> },
+      { key: "tickets", label: "Tickets", icon: <ProfileOutlined /> },
       { key: "customers", label: "Customers", icon: <TeamOutlined /> },
     ],
   },
