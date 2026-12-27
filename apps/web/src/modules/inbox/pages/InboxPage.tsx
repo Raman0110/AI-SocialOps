@@ -49,6 +49,7 @@ import {
 interface InboxPageProps {
   organizationId: string;
   dataSource?: InboxReadDataSource;
+  initialConversationId?: string | null;
 }
 
 type AssigneeFilter = "all" | "me" | "unassigned";
@@ -91,6 +92,7 @@ export type AgentReplyState = {
 export function InboxPage({
   organizationId,
   dataSource = defaultInboxReadDataSource,
+  initialConversationId = null,
 }: InboxPageProps) {
   const [conversations, setConversations] = useState<InboxConversation[]>([]);
 
@@ -191,6 +193,12 @@ export function InboxPage({
 
     loadInbox();
   }, [dataSource, organizationId, assigneeFilter]);
+
+  useEffect(() => {
+    if (initialConversationId) void handleSelectConversation(initialConversationId);
+    // Runs only when the linked conversation changes, not on every new handler instance.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialConversationId]);
 
   async function handleSelectConversation(conversationId: string) {
     try {

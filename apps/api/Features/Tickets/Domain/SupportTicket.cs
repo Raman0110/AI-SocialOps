@@ -1,3 +1,5 @@
+using SocialOps.Api.Features.Identity.Domain;
+
 namespace SocialOps.Api.Features.Tickets.Domain;
 
 
@@ -33,4 +35,8 @@ public class SupportTicket
   public TicketStatus Status { get; set; } = TicketStatus.Open;
 
   public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+  public Guid? AssignedToUserId { get; set; }
+
+  public User? AssignedToUser { get; set; }
 }

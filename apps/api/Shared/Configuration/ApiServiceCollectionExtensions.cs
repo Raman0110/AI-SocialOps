@@ -50,6 +50,7 @@ using SocialOps.Api.Features.Organizations.Infrastructure;
 using SocialOps.Api.Features.SocialAccounts.Application.Abstractions;
 using SocialOps.Api.Features.SocialAccounts.Application.Services;
 using SocialOps.Api.Features.SocialAccounts.Infrastructure;
+using SocialOps.Api.Features.Tickets.Application.Services;
 using SocialOps.Api.Shared.Auth;
 using SocialOps.Api.Shared.Data;
 using SocialOps.Api.Shared.Errors;
@@ -240,6 +241,7 @@ public static class ApiServiceCollectionExtensions
         services.AddScoped<GetPendingAgentActionsService>();
         services.AddScoped<IAgentRunRepository, AgentRunRepository>();
         services.AddScoped<GetAgentRunsService>();
+        services.AddScoped<TicketService>();
         services.AddScoped<InboundWebhookIngestionService>();
         services.AddScoped<
             IInboundWebhookAdapter<SandboxInstagramWebhookRequest>,

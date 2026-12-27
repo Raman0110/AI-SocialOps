@@ -649,6 +649,9 @@ namespace SocialOps.Api.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("AssignedToUserId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid>("ConversationId")
                         .HasColumnType("uuid");
 
@@ -679,6 +682,8 @@ namespace SocialOps.Api.Migrations
                         .HasColumnType("character varying(250)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AssignedToUserId");
 
                     b.HasIndex("OrganizationId", "Status");
 
@@ -886,6 +891,16 @@ namespace SocialOps.Api.Migrations
                         .IsRequired();
 
                     b.Navigation("Organization");
+                });
+
+            modelBuilder.Entity("SocialOps.Api.Features.Tickets.Domain.SupportTicket", b =>
+                {
+                    b.HasOne("SocialOps.Api.Features.Identity.Domain.User", "AssignedToUser")
+                        .WithMany()
+                        .HasForeignKey("AssignedToUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("AssignedToUser");
                 });
 
             modelBuilder.Entity("SocialOps.Api.Features.AgentRuns.Domain.AgentRun", b =>
