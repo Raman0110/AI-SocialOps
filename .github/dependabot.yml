@@ -1,0 +1,21 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /apps/web
+    schedule: { interval: weekly }
+    groups:
+      minor: { update-types: [minor, patch] }
+  - package-ecosystem: nuget
+    directories: [/apps/api, /tests/SocialOps.Api.Tests]
+    schedule: { interval: weekly }
+    groups:
+      minor: { update-types: [minor, patch] }
+  - package-ecosystem: pip
+    directory: /apps/agent
+    schedule: { interval: weekly }
+  - package-ecosystem: docker
+    directories: [/apps/api, /apps/agent, /apps/web]
+    schedule: { interval: weekly }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }

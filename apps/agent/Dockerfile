@@ -11,4 +11,7 @@ RUN pip install \
 
 COPY ./app ./app
 
+RUN useradd --system --no-create-home agent
+USER agent
+
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
