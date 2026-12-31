@@ -89,7 +89,7 @@ what a successful one can achieve. The others make it harder or easier to notice
 | I | Reading another workspace's security events | Filtered by organization, admins only | `Admins_see_only_their_workspaces_events_and_agents_see_none` |
 | E | Deploying with the public development secrets | The API refuses to start with them outside Development | `Public_development_secrets_stop_the_api_from_starting_elsewhere` |
 | T | Script injected into the web app | React escapes output. The Content Security Policy allows scripts from the app's own files only, and connections only to the API. | The CI `images` job checks that the policy is sent |
-| T | Vulnerable dependencies | CodeQL and dependency audits on every change and weekly, with Dependabot for updates | [security.yml](../.github/workflows/security.yml) |
+| T | Vulnerable dependencies | CodeQL and dependency audits on every change and weekly. Updates are applied by hand. | [security.yml](../.github/workflows/security.yml) |
 
 ## Remaining risks
 
