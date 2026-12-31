@@ -14,7 +14,7 @@ ENV VITE_API_URL=$VITE_API_URL \
 
 RUN npm run build
 
-FROM nginx:1.27-alpine
+FROM nginx:1.31-alpine
 # The Content Security Policy allows calls to this origin only.
 ARG VITE_API_URL=http://localhost:8080
 ENV API_ORIGIN=$VITE_API_URL
