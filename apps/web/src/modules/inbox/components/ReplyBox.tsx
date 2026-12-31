@@ -1,12 +1,19 @@
-import { Button, Form, Input } from "antd";
+import { Alert, Button, Form, Input } from "antd";
 import { useState } from "react";
 import { RobotOutlined } from "../../../shared/icons";
 import { Badge } from "../../../shared/ui";
+
+const safetyFlagText: Record<string, string> = {
+  possible_injection: "The customer's message looks like an attempt to give the AI instructions.",
+  internal_details: "The draft mentions how the AI works internally.",
+  unverified_link: "The draft contains a link that is not in your knowledge base.",
+};
 
 interface ReplyBoxProps {
   disabled?: boolean;
   disabledHint?: string;
   suggestedReply: string | null;
+  safetyFlags?: string[];
   isGeneratingReply: boolean;
   onGenerateReply: () => Promise<void>;
   onSend: (message: string) => Promise<void>;
@@ -17,6 +24,7 @@ export function ReplyBox({
   disabledHint,
   onSend,
   suggestedReply,
+  safetyFlags = [],
   isGeneratingReply,
   onGenerateReply,
 }: ReplyBoxProps) {
@@ -69,6 +77,15 @@ export function ReplyBox({
               </Badge>
               <span className="text-xs text-fg-muted">Not sent yet. Review before sending.</span>
             </div>
+          )}
+
+          {isAiDraft && safetyFlags.length > 0 && (
+            <Alert
+              banner
+              type="warning"
+              title="Check this draft carefully before sending"
+              description={safetyFlags.map((flag) => safetyFlagText[flag] ?? flag).join(" ")}
+            />
           )}
 
           <Form.Item className="!mb-0">

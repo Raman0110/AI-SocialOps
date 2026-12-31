@@ -13,6 +13,7 @@ import {
   ProfileOutlined,
   RobotOutlined,
   SettingOutlined,
+  ShieldCheckIcon,
   TeamOutlined,
   CollapseIcon,
   ExpandIcon,
@@ -53,7 +54,9 @@ const FOOTER_NAV = [{ key: "settings", label: "Settings", icon: <SettingOutlined
 
 export type NavKey =
   | (typeof NAV_GROUPS)[number]["items"][number]["key"]
-  | (typeof FOOTER_NAV)[number]["key"];
+  | (typeof FOOTER_NAV)[number]["key"]
+  // Opened from the account menu.
+  | "account";
 
 /* -------------------------------------------------------------------------- */
 /* Types                                                                      */
@@ -181,20 +184,30 @@ function NavButton({
 function UserRow({
   user,
   collapsed,
+  onOpenAccount,
   onLogout,
 }: {
   user: CurrentUser;
   collapsed: boolean;
+  onOpenAccount: () => void;
   onLogout?: () => void;
 }) {
+  const [open, setOpen] = useState(false);
   const card = (
     <div className="w-56">
       <p className="m-0 break-words text-[13px] font-medium text-fg">{user.name}</p>
       <p className="m-0 text-xs text-fg-muted">{user.role}</p>
       <button
         type="button"
-        onClick={onLogout}
+        onClick={() => { setOpen(false); onOpenAccount(); }}
         className="mt-3 flex h-8 w-full items-center gap-2 rounded-md px-2 text-[13px] text-fg-secondary transition-colors duration-150 hover:bg-inset hover:text-fg"
+      >
+        <ShieldCheckIcon /> Account security
+      </button>
+      <button
+        type="button"
+        onClick={onLogout}
+        className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-[13px] text-fg-secondary transition-colors duration-150 hover:bg-inset hover:text-fg"
       >
         <LogoutOutlined /> Sign out
       </button>
@@ -202,7 +215,7 @@ function UserRow({
   );
 
   return (
-    <Popover content={card} trigger="click" placement="topLeft" arrow={false}>
+    <Popover content={card} open={open} onOpenChange={setOpen} trigger="click" placement="topLeft" arrow={false}>
       <button
         type="button"
         aria-label={`Account menu for ${user.name}`}
@@ -288,7 +301,7 @@ function SidebarContent({
               onClick={() => onNavigate(item.key)}
             />
           ))}
-        <UserRow user={user} collapsed={collapsed} onLogout={onLogout} />
+        <UserRow user={user} collapsed={collapsed} onOpenAccount={() => onNavigate("account")} onLogout={onLogout} />
         {onToggleCollapsed && (
           <button
             type="button"

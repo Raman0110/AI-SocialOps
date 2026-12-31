@@ -1,5 +1,6 @@
 export {
   apiClient,
+  refreshSession,
   request,
 } from "./client";
 
