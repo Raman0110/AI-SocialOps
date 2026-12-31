@@ -7,7 +7,7 @@ RUN dotnet restore
 COPY . .
 RUN dotnet publish SocialOps.Api.csproj -c Release -o /app --no-restore
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0
+FROM mcr.microsoft.com/dotnet/aspnet:11.0
 WORKDIR /app
 
 COPY --from=build /app .
