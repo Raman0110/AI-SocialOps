@@ -9,6 +9,9 @@ namespace SocialOps.Api.Features.Conversations.Application.Abstractions
 
         Task<Conversation?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
 
+        // GetByIdAsync is read-only, so changes to its result are not saved.
+        Task<Conversation?> GetTrackedAsync(Guid id, CancellationToken cancellationToken = default);
+
         Task<IReadOnlyList<Conversation>> GetByOrganizationIdAsync(Guid organizationId, CancellationToken cancellationToken = default);
 
         Task<Conversation?> GetExistingAsync(

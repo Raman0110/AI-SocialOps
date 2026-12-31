@@ -141,7 +141,8 @@ namespace SocialOps.Api.Features.Conversations.Application.Services
                     x.Content,
                     x.SentAt,
                     x.DeliveryStatus,
-                    x.DeliveryError))
+                    x.DeliveryError,
+                    x.NextDeliveryAttemptAt))
                 .ToList();
 
             return new GetConversationResponse(

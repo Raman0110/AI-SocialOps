@@ -11,5 +11,6 @@ public sealed record MessageResponse(
     string? ExternalMessageId,
     DateTime SentAt,
     MessageDeliveryStatus DeliveryStatus,
-    string? DeliveryError
+    string? DeliveryError,
+    DateTime? NextDeliveryAttemptAt
 );

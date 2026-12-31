@@ -5,7 +5,7 @@ import {
   CloseOutlined,
   RobotOutlined,
 } from "../../../shared/icons";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { PlatformBadge, Skeleton, StatusBadge } from "../../../shared/ui";
 import type { ConversationDetails as ConversationDetailsType } from "../types/conversations";
 import type { ConversationMessage, InboxConversation } from "../types/conversations";
@@ -84,13 +84,14 @@ export function ConversationDetails({
   const [tags, setTags] = useState<string[]>(conversation?.tags ?? []);
   const [activityVersion, setActivityVersion] = useState(0);
 
-  useEffect(() => {
-    if (conversation) {
-      setStatus(conversation.status);
-      setPriority(conversation.priority ?? "Normal");
-      setTags(conversation.tags ?? []);
-    }
-  }, [conversation?.id, conversation?.status, conversation?.priority, conversation?.tags]);
+  // The fields change at once on edit; newly loaded data replaces them.
+  const [loadedConversation, setLoadedConversation] = useState(conversation);
+  if (conversation && conversation !== loadedConversation) {
+    setLoadedConversation(conversation);
+    setStatus(conversation.status);
+    setPriority(conversation.priority ?? "Normal");
+    setTags(conversation.tags ?? []);
+  }
 
   async function handleRetry(messageId: string) {
     if (!onRetryMessage || retryingMessageId) {
@@ -386,6 +387,14 @@ function DeliveryStatusLine({
   retryError: string | null;
   onRetry: () => void;
 }) {
+  if (message.deliveryStatus === MessageDeliveryStatus.Pending && message.nextDeliveryAttemptAt) {
+    return (
+      <small className="mt-1 block text-xs text-fg-muted">
+        Not sent yet, retrying automatically{message.deliveryError ? `: ${message.deliveryError}` : ""}
+      </small>
+    );
+  }
+
   if (message.deliveryStatus === MessageDeliveryStatus.Pending) {
     return <small className="mt-1 block text-xs text-fg-muted">Sending...</small>;
   }

@@ -11,6 +11,7 @@ Sensitive actions remain under application policy and human approval.
 - Customer profiles linked to platform-specific social identities
 - Organization-owned social accounts and tenant-scoped data access
 - Idempotent inbound webhook processing and pluggable outbound senders
+- Automatic resending of replies that failed for a temporary reason, such as a rate limit
 - Intent, sentiment, priority, risk, and confidence analysis
 - Knowledge-grounded reply generation using organization-specific FAQs and policies
 - Tool-calling agent with customer context, conversation history, and knowledge search
@@ -111,6 +112,13 @@ For running services directly during development, see [docs/LOCAL_RUN.md](docs/L
 7. A human approves or rejects the action.
 8. Messages, delivery attempts, agent runs, and tool executions remain auditable.
 
+### Reply delivery
+
+A reply is sent while the operator waits. If the platform certainly did not accept it (rate limit,
+refused connection), the API tries again after 30 seconds, 2 minutes and 10 minutes, then marks it
+Failed. When the outcome is unknown (a timeout, or the API stopping mid-send) it is marked Failed
+straight away and never resent automatically, because the customer may already have received it.
+
 ## Security model
 
 Human users authenticate with email and password and receive a signed JWT containing the selected
@@ -130,7 +138,8 @@ Changing or removing a membership invalidates its existing tokens immediately. T
 be removed or demoted, and organization directory endpoints never expose another tenant.
 
 The Python agent uses a separate machine API key with the Agent role. It cannot manage organization
-members or call Owner/Admin endpoints. The sandbox webhook and development-data reset endpoint are
+members or call Owner/Admin endpoints. No API key can make changes that are audited against a person,
+such as assigning a conversation or adding a member; those return 403. The sandbox webhook and development-data reset endpoint are
 disabled outside explicitly configured environments.
 
 Access tokens are currently kept in browser storage and expire after one hour. A production deployment
@@ -170,4 +179,4 @@ knowledge isolation, agent tools, approval workflows, UI integrations, and agent
 The repository provides a complete application prototype and sandbox workflow with browser login,
 tenant membership isolation, workspace switching, and RBAC. Production adoption still requires
 managed secrets, HTTPS, database backups, refresh-token rotation or server-managed sessions,
-background job processing for long-running work, and production observability.
+background processing for AI work, and production observability.

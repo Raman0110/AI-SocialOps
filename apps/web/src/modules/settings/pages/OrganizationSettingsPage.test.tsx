@@ -1,10 +1,11 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { getMemberships } from "../../../api/memberships";
+import { getMemberships, getOrganizationAudit } from "../../../api/memberships";
 import { OrganizationSettingsPage } from "./OrganizationSettingsPage";
 
 vi.mock("../../../api/memberships", () => ({
   getMemberships: vi.fn(),
+  getOrganizationAudit: vi.fn(),
   createMembership: vi.fn(),
   updateMembershipRole: vi.fn(),
   deleteMembership: vi.fn(),
@@ -13,6 +14,7 @@ vi.mock("../../../api/memberships", () => ({
 describe("OrganizationSettingsPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(getOrganizationAudit).mockResolvedValue([]);
     vi.mocked(getMemberships).mockResolvedValue([
       {
         id: "membership-1",

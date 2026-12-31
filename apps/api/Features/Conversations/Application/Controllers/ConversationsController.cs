@@ -11,6 +11,7 @@ using SocialOps.Api.Features.Conversations.Application.GenerateAgentReply;
 using SocialOps.Api.Features.Conversations.Domain;
 using SocialOps.Api.Features.SocialAccounts.Domain;
 using SocialOps.Api.Shared.Auth;
+using SocialOps.Api.Shared.Exceptions;
 using SocialOps.Api.Shared.Tenancy;
 
 
@@ -185,7 +186,7 @@ public sealed class ConversationsController : ControllerBase
             conversation.OrganizationId,
             conversationId,
             request.UserId,
-            CurrentMemberUserId() ?? throw new UnauthorizedAccessException(),
+            RequireMemberUserId(),
             cancellationToken);
 
         return Ok(response);
@@ -204,7 +205,7 @@ public sealed class ConversationsController : ControllerBase
         var response = await _assignmentService.UnassignAsync(
             conversation.OrganizationId,
             conversationId,
-            CurrentMemberUserId() ?? throw new UnauthorizedAccessException(),
+            RequireMemberUserId(),
             cancellationToken);
 
         return Ok(response);
@@ -214,7 +215,7 @@ public sealed class ConversationsController : ControllerBase
     [Authorize(Policy = SocialOpsPolicies.TenantOperator)]
     public async Task<ActionResult<BulkConversationUpdateResponse>> BulkAssign([FromBody] BulkAssignConversationsRequest request, CancellationToken cancellationToken)
     {
-        return Ok(await _assignmentService.BulkAssignAsync(_tenantContext.RequireOrganizationId(), request.ConversationIds, request.UserId, CurrentMemberUserId() ?? throw new UnauthorizedAccessException(), cancellationToken));
+        return Ok(await _assignmentService.BulkAssignAsync(_tenantContext.RequireOrganizationId(), request.ConversationIds, request.UserId, RequireMemberUserId(), cancellationToken));
     }
 
     [HttpGet("{conversationId:guid}/notes")]
@@ -239,7 +240,7 @@ public sealed class ConversationsController : ControllerBase
     {
         var conversation = await RequireConversationAccess(conversationId, cancellationToken);
         if (conversation is null) return NotFound();
-        var actorId = CurrentMemberUserId() ?? throw new UnauthorizedAccessException();
+        var actorId = RequireMemberUserId();
         return Ok(await _statusService.UpdateAsync(conversation.OrganizationId, conversationId, actorId, request.Status, cancellationToken));
     }
 
@@ -247,7 +248,7 @@ public sealed class ConversationsController : ControllerBase
     [Authorize(Policy = SocialOpsPolicies.TenantOperator)]
     public async Task<ActionResult<BulkConversationUpdateResponse>> BulkUpdateStatus([FromBody] BulkUpdateConversationStatusRequest request, CancellationToken cancellationToken)
     {
-        return Ok(await _statusService.BulkUpdateStatusAsync(_tenantContext.RequireOrganizationId(), request.ConversationIds, CurrentMemberUserId() ?? throw new UnauthorizedAccessException(), request.Status, cancellationToken));
+        return Ok(await _statusService.BulkUpdateStatusAsync(_tenantContext.RequireOrganizationId(), request.ConversationIds, RequireMemberUserId(), request.Status, cancellationToken));
     }
 
     [HttpPatch("{conversationId:guid}/priority")]
@@ -256,7 +257,7 @@ public sealed class ConversationsController : ControllerBase
     {
         var conversation = await RequireConversationAccess(conversationId, cancellationToken);
         if (conversation is null) return NotFound();
-        var actorId = CurrentMemberUserId() ?? throw new UnauthorizedAccessException();
+        var actorId = RequireMemberUserId();
         return Ok(await _statusService.UpdatePriorityAsync(conversation.OrganizationId, conversationId, actorId, request.Priority, cancellationToken));
     }
 
@@ -264,14 +265,14 @@ public sealed class ConversationsController : ControllerBase
     [Authorize(Policy = SocialOpsPolicies.TenantOperator)]
     public async Task<ActionResult<BulkConversationUpdateResponse>> BulkUpdatePriority([FromBody] BulkUpdateConversationPriorityRequest request, CancellationToken cancellationToken)
     {
-        return Ok(await _statusService.BulkUpdatePriorityAsync(_tenantContext.RequireOrganizationId(), request.ConversationIds, CurrentMemberUserId() ?? throw new UnauthorizedAccessException(), request.Priority, cancellationToken));
+        return Ok(await _statusService.BulkUpdatePriorityAsync(_tenantContext.RequireOrganizationId(), request.ConversationIds, RequireMemberUserId(), request.Priority, cancellationToken));
     }
 
     [HttpPatch("bulk/tags")]
     [Authorize(Policy = SocialOpsPolicies.TenantOperator)]
     public async Task<ActionResult<BulkConversationUpdateResponse>> BulkUpdateTags([FromBody] BulkUpdateConversationTagsRequest request, CancellationToken cancellationToken)
     {
-        return Ok(await _statusService.BulkUpdateTagsAsync(_tenantContext.RequireOrganizationId(), request.ConversationIds, CurrentMemberUserId() ?? throw new UnauthorizedAccessException(), request.Tag, request.Operation, cancellationToken));
+        return Ok(await _statusService.BulkUpdateTagsAsync(_tenantContext.RequireOrganizationId(), request.ConversationIds, RequireMemberUserId(), request.Tag, request.Operation, cancellationToken));
     }
 
     [HttpPatch("{conversationId:guid}/tags")]
@@ -280,7 +281,7 @@ public sealed class ConversationsController : ControllerBase
     {
         var conversation = await RequireConversationAccess(conversationId, cancellationToken);
         if (conversation is null) return NotFound();
-        var actorId = CurrentMemberUserId() ?? throw new UnauthorizedAccessException();
+        var actorId = RequireMemberUserId();
         return Ok(await _statusService.UpdateTagsAsync(conversation.OrganizationId, conversationId, actorId, request.Tags, cancellationToken));
     }
 
@@ -290,7 +291,7 @@ public sealed class ConversationsController : ControllerBase
     {
         var conversation = await RequireConversationAccess(conversationId, cancellationToken);
         if (conversation is null) return NotFound();
-        var authorId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var authorId = RequireMemberUserId();
         var note = await _internalNoteService.AddAsync(conversation.OrganizationId, conversationId, authorId, request.Content, cancellationToken);
         return CreatedAtAction(nameof(GetInternalNotes), new { conversationId }, note);
     }
@@ -359,6 +360,11 @@ public sealed class ConversationsController : ControllerBase
         Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)
             ? userId
             : null;
+
+    // Changes are audited against a person, so machine credentials cannot make them.
+    private Guid RequireMemberUserId() =>
+        CurrentMemberUserId()
+            ?? throw new TenantAccessDeniedException("Only a signed-in member can make this change.");
 
     private async Task<GetConversationResponse?> RequireConversationAccess(
         Guid conversationId,

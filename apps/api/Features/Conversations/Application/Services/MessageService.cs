@@ -1,8 +1,6 @@
 ﻿using SocialOps.Api.Features.Conversations.Application.Abstractions;
 using SocialOps.Api.Features.Conversations.Application.Dtos;
 using SocialOps.Api.Features.Conversations.Domain;
-using SocialOps.Api.Features.OutboundMessages.Application.Abstractions;
-using SocialOps.Api.Features.OutboundMessages.Application.Services;
 using SocialOps.Api.Shared.Exceptions;
 
 namespace SocialOps.Api.Features.Conversations.Application.Services;
@@ -11,16 +9,16 @@ public sealed class MessageService
 {
     private readonly IConversationRepository _conversationRepository;
     private readonly IMessageRepository _messageRepository;
-    private readonly OutboundMessageDispatcher _dispatcher;
+    private readonly MessageDeliveryService _delivery;
 
     public MessageService(
         IConversationRepository conversationRepository,
         IMessageRepository messageRepository,
-        OutboundMessageDispatcher dispatcher)
+        MessageDeliveryService delivery)
     {
         _conversationRepository = conversationRepository;
         _messageRepository = messageRepository;
-        _dispatcher = dispatcher;
+        _delivery = delivery;
     }
 
     public async Task<MessageResponse> AddAsync(
@@ -61,23 +59,27 @@ public sealed class MessageService
             SenderType = request.SenderType,
             Content = request.Content.Trim(),
             ExternalMessageId = externalMessageId,
-            SentAt = sentAt,
-            DeliveryStatus = request.Direction == MessageDirection.Outbound
-                ? MessageDeliveryStatus.Pending
-                : MessageDeliveryStatus.None
+            SentAt = sentAt
         };
+
+        if (message.Direction == MessageDirection.Outbound)
+        {
+            _delivery.BeginAttempt(message);
+        }
 
         await _messageRepository.AddAsync(
             message,
             cancellationToken);
 
-        conversation.LastMessageAt = sentAt;
+        var trackedConversation = await _conversationRepository.GetTrackedAsync(conversationId, cancellationToken)
+            ?? throw new ResourceNotFoundException("Conversation does not exist.");
+        trackedConversation.LastMessageAt = sentAt;
 
         await _messageRepository.SaveChangesAsync(cancellationToken);
 
         if (message.DeliveryStatus == MessageDeliveryStatus.Pending)
         {
-            await DeliverAsync(conversation, message, cancellationToken);
+            await _delivery.SendAsync(conversation, message);
         }
 
         return ToResponse(message);
@@ -100,53 +102,14 @@ public sealed class MessageService
             throw new BusinessRuleException("Only failed outbound messages can be retried.");
         }
 
-        message.DeliveryStatus = MessageDeliveryStatus.Pending;
-        message.DeliveryError = null;
-        await _messageRepository.SaveChangesAsync(cancellationToken);
+        if (!await _delivery.TryClaimAsync(message, cancellationToken))
+        {
+            throw new ConflictException("This message is already being sent.");
+        }
 
-        await DeliverAsync(conversation, message, cancellationToken);
+        await _delivery.SendAsync(conversation, message);
 
         return ToResponse(message);
-    }
-
-    // The message is already saved as Pending, so a crash here leaves a visible Pending row
-    // rather than losing the reply; delivery problems are recorded as Failed.
-    private async Task DeliverAsync(
-        Conversation conversation,
-        Message message,
-        CancellationToken cancellationToken)
-    {
-        var result = await _dispatcher.SendAsync(
-            conversation.SocialAccount.Platform,
-            new OutboundMessage(
-                conversation.SocialAccount.ExternalAccountId,
-                conversation.SocialIdentity.ExternalUserId,
-                conversation.ExternalConversationId,
-                message.Content),
-            cancellationToken);
-
-        if (result.Success)
-        {
-            message.DeliveryStatus = MessageDeliveryStatus.Sent;
-            message.DeliveryError = null;
-
-            if (message.ExternalMessageId is null)
-            {
-                message.ExternalMessageId = result.ExternalMessageId;
-            }
-        }
-        else
-        {
-            message.DeliveryStatus = MessageDeliveryStatus.Failed;
-            message.DeliveryError = Truncate(result.Error ?? "Delivery failed.", 500);
-        }
-
-        await _messageRepository.SaveChangesAsync(cancellationToken);
-    }
-
-    private static string Truncate(string value, int maxLength)
-    {
-        return value.Length <= maxLength ? value : value[..maxLength];
     }
 
     private static MessageResponse ToResponse(Message message)
@@ -160,6 +123,7 @@ public sealed class MessageService
             message.ExternalMessageId,
             message.SentAt,
             message.DeliveryStatus,
-            message.DeliveryError);
+            message.DeliveryError,
+            message.NextDeliveryAttemptAt);
     }
 }

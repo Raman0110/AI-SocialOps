@@ -1,9 +1,12 @@
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using SocialOps.Api.Features.Conversations.Domain;
 using SocialOps.Api.Features.Customers.Domain;
+using SocialOps.Api.Features.Identity.Application.Dtos;
 using SocialOps.Api.Features.Identity.Domain;
 using SocialOps.Api.Features.OutboundMessages.Application.Abstractions;
 using SocialOps.Api.Features.Organizations.Domain;
@@ -33,6 +36,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
 
     public FakeOutboundSender Sender { get; } = new();
 
+    public TestClock Clock { get; } = new();
+
     private readonly string _databaseName = Guid.NewGuid().ToString();
     private bool _seeded;
 
@@ -50,6 +55,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
                 ["Authentication:Jwt:Audience"] = "SocialOps.Tests",
                 ["Authentication:Jwt:SigningKey"] = "testing-only-socialops-signing-key-at-least-32-bytes",
                 ["Authentication:Jwt:AccessTokenMinutes"] = "60",
+                // Tests run the delivery service themselves instead of racing the worker.
+                ["Outbound:AutomaticRetries"] = "false",
                 ["Instagram:AppSecret"] = InstagramAppSecret,
                 ["Instagram:VerifyToken"] = InstagramVerifyToken,
                 ["Authentication:ApiKey:Keys:0:Key"] = KeyA,
@@ -85,6 +92,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             }
 
             services.AddSingleton<IOutboundMessageSender>(Sender);
+            services.AddSingleton<TimeProvider>(Clock);
 
             services.AddDbContext<SocialOpsDbContext>(options =>
                 options.UseInMemoryDatabase(_databaseName));
@@ -103,6 +111,53 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         }
 
         return client;
+    }
+
+    public async Task<HttpClient> SignInAsync(Guid organizationId, string email = UserEmail)
+    {
+        var client = await CreateClientWithKeyAsync(null);
+        var response = await client.PostAsJsonAsync("/api/auth/login", new
+        {
+            email,
+            password = UserPassword,
+            organizationId
+        });
+        response.EnsureSuccessStatusCode();
+        var session = await response.Content.ReadFromJsonAsync<AuthSessionResponse>();
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", session!.AccessToken);
+
+        return client;
+    }
+
+    public async Task<OrganizationMembership> AddMemberAsync(Guid organizationId, string email, MembershipRole role)
+    {
+        await EnsureSeededAsync();
+
+        await using var scope = Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<SocialOpsDbContext>();
+        var user = new User
+        {
+            Id = Guid.NewGuid(),
+            Name = email.Split('@')[0],
+            Email = email,
+            NormalizedEmail = email.ToUpperInvariant(),
+            PasswordHash = string.Empty
+        };
+        user.PasswordHash = new Microsoft.AspNetCore.Identity.PasswordHasher<User>()
+            .HashPassword(user, UserPassword);
+        var membership = new OrganizationMembership
+        {
+            Id = Guid.NewGuid(),
+            User = user,
+            UserId = user.Id,
+            OrganizationId = organizationId,
+            Role = role
+        };
+        db.OrganizationMemberships.Add(membership);
+        await db.SaveChangesAsync();
+
+        return membership;
     }
 
     private async Task EnsureSeededAsync()

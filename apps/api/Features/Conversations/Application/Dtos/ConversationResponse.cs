@@ -46,5 +46,6 @@ public sealed record GetConversationMessageResponse(
     string Content,
     DateTime SentAt,
     MessageDeliveryStatus DeliveryStatus,
-    string? DeliveryError
+    string? DeliveryError,
+    DateTime? NextDeliveryAttemptAt
 );

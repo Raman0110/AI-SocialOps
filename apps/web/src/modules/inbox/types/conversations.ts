@@ -94,6 +94,8 @@ export interface ConversationMessage {
   // Absent for mock data and older API responses; treated as "None".
   deliveryStatus?: MessageDeliveryStatus;
   deliveryError?: string | null;
+  // Set while a Pending message waits for the server to send it again.
+  nextDeliveryAttemptAt?: string | null;
 }
 
 export interface ConversationDetails {

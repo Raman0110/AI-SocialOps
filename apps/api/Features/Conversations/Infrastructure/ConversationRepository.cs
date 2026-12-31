@@ -34,6 +34,9 @@ namespace SocialOps.Api.Features.Conversations.Infrastructure
                 .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         }
 
+        public Task<Conversation?> GetTrackedAsync(Guid id, CancellationToken cancellationToken = default) =>
+            _dbSet.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+
         public async Task<IReadOnlyList<Conversation>> GetByOrganizationIdAsync(Guid organizationId, CancellationToken cancellationToken = default)
         {
             return await _dbSet

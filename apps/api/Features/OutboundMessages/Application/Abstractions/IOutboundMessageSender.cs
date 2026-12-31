@@ -17,13 +17,18 @@ public sealed record OutboundMessage(
 );
 
 // Error is shown to operators in the inbox, so senders must keep it free of secrets.
+// Retryable means the platform certainly did not accept the message, so sending it again
+// automatically cannot reach the customer twice. When unsure (a timeout, say), leave it false.
 public sealed record OutboundSendResult(
     bool Success,
     string? ExternalMessageId,
-    string? Error
+    string? Error,
+    bool Retryable = false
 )
 {
     public static OutboundSendResult Sent(string? externalMessageId) => new(true, externalMessageId, null);
 
     public static OutboundSendResult Failed(string error) => new(false, null, error);
+
+    public static OutboundSendResult FailedTemporarily(string error) => new(false, null, error, Retryable: true);
 }
