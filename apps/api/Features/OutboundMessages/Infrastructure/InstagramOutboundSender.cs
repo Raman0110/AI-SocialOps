@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
@@ -17,6 +18,9 @@ public sealed class InstagramOutboundSender : IOutboundMessageSender
 
     // Instagram rejects text messages larger than 1000 bytes.
     private const int MaxTextBytes = 1000;
+
+    // Graph API throttling codes: app, user, page and custom rate limits.
+    private static readonly int[] RateLimitCodes = [4, 17, 32, 613];
 
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly InstagramOptions _options;
@@ -71,7 +75,7 @@ public sealed class InstagramOutboundSender : IOutboundMessageSender
                 return OutboundSendResult.Sent(ReadMessageId(content));
             }
 
-            var (code, reason) = ReadError(content);
+            var (code, reason, isTransient) = ReadError(content);
 
             _logger.LogWarning(
                 "Instagram rejected a message for account {Account} (HTTP {Status}, code {Code}).",
@@ -79,13 +83,28 @@ public sealed class InstagramOutboundSender : IOutboundMessageSender
                 (int)response.StatusCode,
                 code);
 
-            return OutboundSendResult.Failed(DescribeError(code, reason, (int)response.StatusCode));
+            var error = DescribeError(code, reason, (int)response.StatusCode);
+            var retryable = isTransient ||
+                response.StatusCode == HttpStatusCode.TooManyRequests ||
+                (code is { } value && RateLimitCodes.Contains(value));
+
+            return retryable ? OutboundSendResult.FailedTemporarily(error) : OutboundSendResult.Failed(error);
         }
         catch (Exception exception) when ((exception is HttpRequestException or TaskCanceledException) && !cancellationToken.IsCancellationRequested)
         {
             _logger.LogWarning(exception, "Could not reach the Instagram API.");
 
-            return OutboundSendResult.Failed("Could not reach Instagram. Try again in a moment.");
+            const string error = "Could not reach Instagram. Try again in a moment.";
+
+            // Only these prove the request never left; after a timeout Instagram may have accepted it.
+            var neverSent = exception is HttpRequestException
+            {
+                HttpRequestError: HttpRequestError.NameResolutionError or
+                    HttpRequestError.ConnectionError or
+                    HttpRequestError.SecureConnectionError
+            };
+
+            return neverSent ? OutboundSendResult.FailedTemporarily(error) : OutboundSendResult.Failed(error);
         }
     }
 
@@ -115,7 +134,7 @@ public sealed class InstagramOutboundSender : IOutboundMessageSender
         }
     }
 
-    private static (int? Code, string? Message) ReadError(string json)
+    private static (int? Code, string? Message, bool IsTransient) ReadError(string json)
     {
         try
         {
@@ -123,17 +142,19 @@ public sealed class InstagramOutboundSender : IOutboundMessageSender
 
             if (!document.RootElement.TryGetProperty("error", out var error))
             {
-                return (null, null);
+                return (null, null, false);
             }
 
             int? code = error.TryGetProperty("code", out var c) && c.TryGetInt32(out var value) ? value : null;
             var message = error.TryGetProperty("message", out var m) ? m.GetString() : null;
 
-            return (code, message);
+            var isTransient = error.TryGetProperty("is_transient", out var t) && t.ValueKind == JsonValueKind.True;
+
+            return (code, message, isTransient);
         }
         catch (JsonException)
         {
-            return (null, null);
+            return (null, null, false);
         }
     }
 

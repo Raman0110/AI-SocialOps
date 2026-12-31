@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using SocialOps.Api.Features.Identity.Application.Dtos;
 using SocialOps.Api.Features.Identity.Application.Services;
 using SocialOps.Api.Shared.Auth;
+using SocialOps.Api.Shared.Exceptions;
 using SocialOps.Api.Shared.Tenancy;
 
 namespace SocialOps.Api.Features.Identity.Application.Controllers;
@@ -72,8 +73,12 @@ public sealed class MembershipsController : ControllerBase
         return NoContent();
     }
 
+    // Changes are audited against a person, so machine credentials cannot make them.
     private Guid RequireUserId() =>
-        Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        User.HasClaim(claim => claim.Type == SocialOpsClaimTypes.MembershipId) &&
+        Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)
+            ? userId
+            : throw new TenantAccessDeniedException("Only a signed-in member can make this change.");
 
     private string RequireRole() =>
         User.FindFirstValue(ClaimTypes.Role) ?? string.Empty;

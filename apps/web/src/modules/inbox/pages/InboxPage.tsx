@@ -21,6 +21,7 @@ import type {
   SocialPlatform,
   AssignableMember,
 } from "../types/conversations";
+import { MessageDeliveryStatus } from "../types/conversations";
 
 import { ConversationList } from "../components/ConversationList";
 import { ConversationDetails as ConversationDetailsView } from "../components/ConversationDetails";
@@ -66,7 +67,17 @@ interface SavedInboxView { id: string; name: string; filters: InboxFilters }
 
 const PAGE_SIZE = 25;
 const SEARCH_DELAY_MS = 300;
+const DELIVERY_REFRESH_MS = 10_000;
 const defaultFilters: InboxFilters = { search: "", platform: "All", status: "All", assignee: "all", priority: "All", tag: "All" };
+
+function readSavedViews(storageKey: string): SavedInboxView[] {
+  try {
+    const stored = JSON.parse(localStorage.getItem(storageKey) ?? "[]") as SavedInboxView[];
+    return Array.isArray(stored) ? stored : [];
+  } catch {
+    return [];
+  }
+}
 
 export type AnalysisState = {
   data: MessageAnalysis | null;
@@ -153,18 +164,16 @@ export function InboxPage({
   const isMockMode = dataSource.mode === "mock";
 
   const storageKey = `socialops:inbox-views:${organizationId}`;
-  useEffect(() => {
-    try {
-      const stored = JSON.parse(localStorage.getItem(storageKey) ?? "[]") as SavedInboxView[];
-      setSavedViews(Array.isArray(stored) ? stored : []);
-    } catch { setSavedViews([]); }
-    setSelectedViewId(undefined);
+  // Switching workspace swaps the views before anything is rendered or saved under the new key.
+  if (loadedStorageKey !== storageKey) {
     setLoadedStorageKey(storageKey);
-  }, [storageKey]);
+    setSavedViews(readSavedViews(storageKey));
+    setSelectedViewId(undefined);
+  }
 
   useEffect(() => {
-    if (loadedStorageKey === storageKey) localStorage.setItem(storageKey, JSON.stringify(savedViews));
-  }, [savedViews, storageKey, loadedStorageKey]);
+    localStorage.setItem(storageKey, JSON.stringify(savedViews));
+  }, [savedViews, storageKey]);
 
   useEffect(() => {
     if (isMockMode) return;
@@ -231,6 +240,25 @@ export function InboxPage({
     // Runs only when the linked conversation changes, not on every new handler instance.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialConversationId]);
+
+  // The server resends replies on its own, so keep an open conversation current until it is done.
+  const pendingConversationId = !isMockMode && selectedConversation?.messages.some(
+    (item) => item.deliveryStatus === MessageDeliveryStatus.Pending,
+  ) ? selectedConversation.id : null;
+
+  useEffect(() => {
+    if (!pendingConversationId) return;
+
+    const timer = window.setInterval(() => {
+      dataSource.getConversation(pendingConversationId)
+        // Only the messages: anything else may be mid-edit.
+        .then(({ messages }) => setSelectedConversation((current) =>
+          current?.id === pendingConversationId ? { ...current, messages } : current))
+        .catch(() => { /* The next tick tries again. */ });
+    }, DELIVERY_REFRESH_MS);
+
+    return () => window.clearInterval(timer);
+  }, [pendingConversationId, dataSource]);
 
   async function handleSelectConversation(conversationId: string) {
     try {

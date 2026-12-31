@@ -29,6 +29,12 @@ public sealed class MessageConfiguration: IEntityTypeConfiguration<Message>
         builder.Property(x => x.DeliveryError)
             .HasMaxLength(500);
 
+        builder.Property(x => x.DeliveryAttempts)
+            .IsConcurrencyToken();
+
+        builder.HasIndex(x => x.NextDeliveryAttemptAt)
+            .HasFilter("\"DeliveryStatus\" = 'Pending'");
+
         builder.Property(x => x.Content)
             .IsRequired();
 

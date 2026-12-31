@@ -18,6 +18,7 @@ expose it to the internet as is.
 | `Cors__AllowedOrigins` | Your web app's public origin, e.g. `https://app.example.com`. |
 | `Webhooks__EnableSandbox` | Leave unset or `false`. The sandbox webhook is anonymous. |
 | `Outbound__UseSandbox` | Leave unset or `false`. |
+| `Outbound__AutomaticRetries` | On by default, and safe with several API instances. Set `false` to stop resending replies automatically. |
 | `Instagram__*` | See `docs/INSTAGRAM_SETUP.md`. |
 | Agent: `GROQ_API_KEY`, `SOCIALOPS_API_KEY` | `SOCIALOPS_API_KEY` must match one of the API keys above (role Agent or higher). |
 | Web build arg `VITE_API_URL` | Public API URL baked into the web bundle. No credential is embedded. |

@@ -256,6 +256,10 @@ namespace SocialOps.Api.Migrations
                     b.Property<Guid>("ConversationId")
                         .HasColumnType("uuid");
 
+                    b.Property<int>("DeliveryAttempts")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
                     b.Property<string>("DeliveryError")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
@@ -276,6 +280,12 @@ namespace SocialOps.Api.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<DateTime?>("LastDeliveryAttemptAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("NextDeliveryAttemptAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("SenderType")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -289,6 +299,9 @@ namespace SocialOps.Api.Migrations
                     b.HasIndex("ExternalMessageId")
                         .IsUnique()
                         .HasFilter("\"ExternalMessageId\" IS NOT NULL");
+
+                    b.HasIndex("NextDeliveryAttemptAt")
+                        .HasFilter("\"DeliveryStatus\" = 'Pending'");
 
                     b.HasIndex("ConversationId", "SentAt");
 

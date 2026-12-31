@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { server } from "../../../test/server";
 import { apiInboxReadDataSource } from "../services/inboxReadDataSource";
 import { InboxPage } from "./InboxPage";
@@ -11,11 +11,14 @@ const organizationId = "00000000-0000-0000-0000-000000000001";
 const conversationId = "10000000-0000-0000-0000-000000000001";
 const outboundMessageId = "20000000-0000-0000-0000-000000000002";
 
-type Delivery = { deliveryStatus: string; deliveryError: string | null };
+type Delivery = { deliveryStatus: string; deliveryError: string | null; nextDeliveryAttemptAt?: string };
 
 function useConversation(getDelivery: () => Delivery | undefined) {
   server.use(
     http.get(`${apiUrl}/api/conversations/tags`, () => HttpResponse.json([])),
+    http.get(`${apiUrl}/api/conversations/assignees`, () => HttpResponse.json([])),
+    http.get(`${apiUrl}/api/conversations/${conversationId}/notes`, () => HttpResponse.json([])),
+    http.get(`${apiUrl}/api/conversations/${conversationId}/activity`, () => HttpResponse.json([])),
     http.get(`${apiUrl}/api/conversations`, () =>
       HttpResponse.json(pageOf([
         {
@@ -75,6 +78,10 @@ async function openConversation() {
 }
 
 describe("InboxPage delivery status", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("shows a failed message with its reason and a retry button", async () => {
     useConversation(() => ({
       deliveryStatus: "Failed",
@@ -136,6 +143,27 @@ describe("InboxPage delivery status", () => {
 
     expect(screen.getByText("Sending...")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /retry sending/i })).not.toBeInTheDocument();
+  });
+
+  it("explains an automatic retry and updates once the server has sent the reply", async () => {
+    // Before rendering, so the page's refresh interval is the fake one.
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    let delivery: Delivery = {
+      deliveryStatus: "Pending",
+      deliveryError: "Rate limited.",
+      nextDeliveryAttemptAt: "2026-10-27T08:36:00Z",
+    };
+    useConversation(() => delivery);
+
+    await openConversation();
+
+    expect(screen.getByText("Not sent yet, retrying automatically: Rate limited.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /retry sending/i })).not.toBeInTheDocument();
+
+    delivery = { deliveryStatus: "Sent", deliveryError: null };
+    vi.advanceTimersByTime(10_000);
+
+    expect(await screen.findByText("Sent")).toBeInTheDocument();
   });
 
   it("shows nothing extra for messages without delivery tracking", async () => {

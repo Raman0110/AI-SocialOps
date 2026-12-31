@@ -222,6 +222,8 @@ public static class ApiServiceCollectionExtensions
         services.AddScoped<ConversationAuditService>();
         services.AddScoped<ConversationStatusService>();
         services.AddScoped<MessageService>();
+        services.AddScoped<MessageDeliveryService>();
+        services.AddSingleton(TimeProvider.System);
         services.AddScoped<OrganizationService>();
         services.AddScoped<CustomerService>();
         services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
@@ -297,6 +299,11 @@ public static class ApiServiceCollectionExtensions
     {
         services.AddScoped<OutboundMessageDispatcher>();
         services.Configure<InstagramOptions>(configuration.GetSection(InstagramOptions.SectionName));
+
+        if (configuration.GetValue("Outbound:AutomaticRetries", true))
+        {
+            services.AddHostedService<OutboundDeliveryWorker>();
+        }
 
         var instagram = configuration.GetSection(InstagramOptions.SectionName).Get<InstagramOptions>() ?? new InstagramOptions();
 

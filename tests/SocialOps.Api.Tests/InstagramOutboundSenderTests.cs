@@ -127,6 +127,31 @@ public sealed class InstagramOutboundSenderTests
         Assert.Contains("Could not reach Instagram", result.Error);
     }
 
+    [Theory]
+    [InlineData(HttpStatusCode.TooManyRequests, """{"error":{"message":"Slow down"}}""", true)]
+    [InlineData(HttpStatusCode.BadRequest, """{"error":{"message":"Rate limit","code":613}}""", true)]
+    [InlineData(HttpStatusCode.InternalServerError, """{"error":{"message":"Try later","code":2,"is_transient":true}}""", true)]
+    [InlineData(HttpStatusCode.BadRequest, """{"error":{"message":"Outside window","code":10,"is_transient":false}}""", false)]
+    [InlineData(HttpStatusCode.Unauthorized, """{"error":{"message":"Bad token","code":190}}""", false)]
+    [InlineData(HttpStatusCode.BadGateway, "<html>bad gateway</html>", false)]
+    public async Task Only_rejections_marked_as_temporary_are_retryable(HttpStatusCode status, string json, bool retryable)
+    {
+        var result = await CreateSender(new StubHandler(_ => Json(status, json))).SendAsync(Message());
+
+        Assert.False(result.Success);
+        Assert.Equal(retryable, result.Retryable);
+    }
+
+    [Fact]
+    public async Task Refused_connection_is_retryable_but_a_timeout_might_have_been_delivered()
+    {
+        var refused = new StubHandler(_ => throw new HttpRequestException(HttpRequestError.ConnectionError));
+        var timedOut = new StubHandler(_ => throw new TaskCanceledException());
+
+        Assert.True((await CreateSender(refused).SendAsync(Message())).Retryable);
+        Assert.False((await CreateSender(timedOut).SendAsync(Message())).Retryable);
+    }
+
     [Fact]
     public async Task Account_without_a_token_fails_without_calling_instagram()
     {

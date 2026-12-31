@@ -1,11 +1,10 @@
 using System.Net;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.DependencyInjection;
 using SocialOps.Api.Features.Conversations.Application.Dtos;
-using SocialOps.Api.Features.Identity.Application.Dtos;
+using SocialOps.Api.Features.Identity.Domain;
 using SocialOps.Api.Shared.Data;
 
 namespace SocialOps.Api.Tests;
@@ -25,7 +24,7 @@ public sealed class ConversationAssignmentTests : IDisposable
     [Fact]
     public async Task Operator_can_assign_a_member_and_see_the_owner()
     {
-        using var client = await _factory.CreateClientWithKeyAsync(ApiFactory.KeyA);
+        using var client = await _factory.SignInAsync(ApiFactory.OrgA);
 
         var response = await AssignAsync(client, _factory.ConversationA, ApiFactory.UserId);
 
@@ -43,7 +42,7 @@ public sealed class ConversationAssignmentTests : IDisposable
     [Fact]
     public async Task Operator_can_unassign()
     {
-        using var client = await _factory.CreateClientWithKeyAsync(ApiFactory.KeyA);
+        using var client = await _factory.SignInAsync(ApiFactory.OrgA);
         (await AssignAsync(client, _factory.ConversationA, ApiFactory.UserId)).EnsureSuccessStatusCode();
 
         var response = await client.DeleteAsync($"/api/conversations/{_factory.ConversationA}/assignee");
@@ -56,7 +55,8 @@ public sealed class ConversationAssignmentTests : IDisposable
     public async Task Viewer_cannot_be_assigned()
     {
         // The test owner is only a Viewer in organization B.
-        using var client = await _factory.CreateClientWithKeyAsync(ApiFactory.KeyB);
+        await _factory.AddMemberAsync(ApiFactory.OrgB, "agent@example.com", MembershipRole.Agent);
+        using var client = await _factory.SignInAsync(ApiFactory.OrgB, "agent@example.com");
 
         var response = await AssignAsync(client, _factory.ConversationB, ApiFactory.UserId);
 
@@ -66,8 +66,8 @@ public sealed class ConversationAssignmentTests : IDisposable
     [Fact]
     public async Task Member_of_another_organization_cannot_be_assigned()
     {
-        var outsider = await AddMemberAsync(ApiFactory.AdminKeyB, "outsider@example.com", "Agent");
-        using var client = await _factory.CreateClientWithKeyAsync(ApiFactory.KeyA);
+        var outsider = await _factory.AddMemberAsync(ApiFactory.OrgB, "outsider@example.com", MembershipRole.Agent);
+        using var client = await _factory.SignInAsync(ApiFactory.OrgA);
 
         var response = await AssignAsync(client, _factory.ConversationA, outsider.UserId);
 
@@ -77,7 +77,8 @@ public sealed class ConversationAssignmentTests : IDisposable
     [Fact]
     public async Task Inactive_user_cannot_be_assigned()
     {
-        using var client = await _factory.CreateClientWithKeyAsync(ApiFactory.KeyA);
+        await _factory.AddMemberAsync(ApiFactory.OrgA, "agent@example.com", MembershipRole.Agent);
+        using var client = await _factory.SignInAsync(ApiFactory.OrgA, "agent@example.com");
         await using (var scope = _factory.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<SocialOpsDbContext>();
@@ -93,7 +94,7 @@ public sealed class ConversationAssignmentTests : IDisposable
     [Fact]
     public async Task Cannot_assign_another_organizations_conversation()
     {
-        using var client = await _factory.CreateClientWithKeyAsync(ApiFactory.KeyA);
+        using var client = await _factory.SignInAsync(ApiFactory.OrgA);
 
         var assign = await AssignAsync(client, _factory.ConversationB, ApiFactory.UserId);
         var unassign = await client.DeleteAsync($"/api/conversations/{_factory.ConversationB}/assignee");
@@ -119,9 +120,9 @@ public sealed class ConversationAssignmentTests : IDisposable
     [Fact]
     public async Task Assignees_are_the_operators_of_the_current_organization()
     {
-        var agent = await AddMemberAsync(ApiFactory.AdminKeyA, "agent@example.com", "Agent");
-        await AddMemberAsync(ApiFactory.AdminKeyA, "viewer@example.com", "Viewer");
-        await AddMemberAsync(ApiFactory.AdminKeyB, "outsider@example.com", "Agent");
+        var agent = await _factory.AddMemberAsync(ApiFactory.OrgA, "agent@example.com", MembershipRole.Agent);
+        await _factory.AddMemberAsync(ApiFactory.OrgA, "viewer@example.com", MembershipRole.Viewer);
+        await _factory.AddMemberAsync(ApiFactory.OrgB, "outsider@example.com", MembershipRole.Agent);
         using var client = await _factory.CreateClientWithKeyAsync(ApiFactory.KeyA);
 
         var assignees = await client.GetFromJsonAsync<List<AssignableMemberResponse>>(
@@ -135,8 +136,8 @@ public sealed class ConversationAssignmentTests : IDisposable
     [Fact]
     public async Task Inbox_can_be_filtered_by_assignee()
     {
-        var agent = await AddMemberAsync(ApiFactory.AdminKeyA, "agent@example.com", "Agent");
-        using var client = await _factory.CreateClientWithKeyAsync(ApiFactory.KeyA);
+        var agent = await _factory.AddMemberAsync(ApiFactory.OrgA, "agent@example.com", MembershipRole.Agent);
+        using var client = await _factory.SignInAsync(ApiFactory.OrgA);
         (await AssignAsync(client, _factory.ConversationA, agent.UserId)).EnsureSuccessStatusCode();
 
         Assert.Single(await InboxAsync(client, $"?assignee={agent.UserId}"));
@@ -152,16 +153,7 @@ public sealed class ConversationAssignmentTests : IDisposable
     [Fact]
     public async Task Assignee_me_means_the_signed_in_user()
     {
-        using var client = await _factory.CreateClientWithKeyAsync(null);
-        var login = await client.PostAsJsonAsync("/api/auth/login", new
-        {
-            email = ApiFactory.UserEmail,
-            password = ApiFactory.UserPassword,
-            organizationId = ApiFactory.OrgA
-        });
-        var session = await login.Content.ReadFromJsonAsync<AuthSessionResponse>();
-        client.DefaultRequestHeaders.Authorization =
-            new AuthenticationHeaderValue("Bearer", session!.AccessToken);
+        using var client = await _factory.SignInAsync(ApiFactory.OrgA);
 
         Assert.Empty(await InboxAsync(client, "?assignee=me"));
         (await AssignAsync(client, _factory.ConversationA, ApiFactory.UserId)).EnsureSuccessStatusCode();
@@ -187,8 +179,8 @@ public sealed class ConversationAssignmentTests : IDisposable
     [InlineData("demote")]
     public async Task Losing_operator_access_releases_assigned_conversations(string change)
     {
-        var agent = await AddMemberAsync(ApiFactory.AdminKeyA, "agent@example.com", "Agent");
-        using var admin = await _factory.CreateClientWithKeyAsync(ApiFactory.AdminKeyA);
+        var agent = await _factory.AddMemberAsync(ApiFactory.OrgA, "agent@example.com", MembershipRole.Agent);
+        using var admin = await _factory.SignInAsync(ApiFactory.OrgA);
         (await AssignAsync(admin, _factory.ConversationA, agent.UserId)).EnsureSuccessStatusCode();
 
         var response = change == "remove"
@@ -199,24 +191,41 @@ public sealed class ConversationAssignmentTests : IDisposable
         Assert.Null(Assert.Single(await InboxAsync(admin)).AssignedToUserId);
     }
 
+    [Fact]
+    public async Task Machine_credentials_are_refused_changes_that_are_audited_against_a_person()
+    {
+        using var agent = await _factory.CreateClientWithKeyAsync(ApiFactory.KeyA);
+        using var admin = await _factory.CreateClientWithKeyAsync(ApiFactory.AdminKeyA);
+        var conversation = $"/api/conversations/{_factory.ConversationA}";
+        var ids = new[] { _factory.ConversationA };
+
+        var responses = new[]
+        {
+            await AssignAsync(agent, _factory.ConversationA, ApiFactory.UserId),
+            await agent.DeleteAsync($"{conversation}/assignee"),
+            await agent.PatchAsJsonAsync($"{conversation}/status", new { status = "Resolved" }),
+            await agent.PatchAsJsonAsync($"{conversation}/priority", new { priority = "High" }),
+            await agent.PatchAsJsonAsync($"{conversation}/tags", new { tags = new[] { "vip" } }),
+            await agent.PostAsJsonAsync($"{conversation}/notes", new { content = "Note" }),
+            await agent.PatchAsJsonAsync("/api/conversations/bulk/assignee", new { conversationIds = ids, userId = ApiFactory.UserId }),
+            await agent.PatchAsJsonAsync("/api/conversations/bulk/status", new { conversationIds = ids, status = "Resolved" }),
+            await agent.PatchAsJsonAsync("/api/conversations/bulk/priority", new { conversationIds = ids, priority = "High" }),
+            await agent.PatchAsJsonAsync("/api/conversations/bulk/tags", new { conversationIds = ids, tag = "vip", operation = "Add" }),
+            await admin.PostAsJsonAsync("/api/memberships", new
+            {
+                name = "New",
+                email = "new@example.com",
+                temporaryPassword = "StrongPassword123!",
+                role = "Agent"
+            })
+        };
+
+        Assert.All(responses, response => Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode));
+    }
+
     private static Task<HttpResponseMessage> AssignAsync(HttpClient client, Guid conversationId, Guid userId) =>
         client.PutAsJsonAsync($"/api/conversations/{conversationId}/assignee", new { userId });
 
     private static async Task<IReadOnlyList<GetInboxResponse>> InboxAsync(HttpClient client, string query = "") =>
         (await client.GetFromJsonAsync<InboxPageResponse>($"/api/conversations{query}", Json))!.Items;
-
-    private async Task<MembershipResponse> AddMemberAsync(string adminKey, string email, string role)
-    {
-        using var client = await _factory.CreateClientWithKeyAsync(adminKey);
-        var response = await client.PostAsJsonAsync("/api/memberships", new
-        {
-            name = email.Split('@')[0],
-            email,
-            temporaryPassword = "StrongPassword123!",
-            role
-        });
-        response.EnsureSuccessStatusCode();
-
-        return (await response.Content.ReadFromJsonAsync<MembershipResponse>(Json))!;
-    }
 }
