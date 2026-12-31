@@ -54,3 +54,19 @@ jobs:
           python-version: "3.12"
       - run: pip install -r requirements.txt -r requirements-dev.txt
       - run: python -m pytest
+
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t api apps/api
+      - run: docker build -t agent apps/agent
+      - run: docker build -t web --build-arg VITE_API_URL=https://api.example.com apps/web
+      - name: Containers do not run as root and the web app sends its security policy
+        run: |
+          test "$(docker run --rm --entrypoint id api -u)" != 0
+          test "$(docker run --rm --entrypoint id agent -u)" != 0
+          docker run -d --name web -p 8081:80 web
+          curl --retry 10 --retry-connrefused --retry-delay 1 -sSI http://localhost:8081/ | tee headers.txt
+          grep -q "connect-src 'self' https://api.example.com;" headers.txt

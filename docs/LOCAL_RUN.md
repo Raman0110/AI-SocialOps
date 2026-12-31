@@ -39,7 +39,7 @@ Password: ChangeMe123!
 ```
 
 The web application authenticates this account with a JWT. The Python agent uses the separate
-`dev-agent-key` machine credential and receives only the Agent role.
+`dev-agent-key` machine credential and receives only the `AiAgent` role.
 
 ## 3. Agent (http://localhost:8000)
 
@@ -48,11 +48,14 @@ cd apps/agent
 .venv\Scripts\activate
 $env:GROQ_API_KEY = "<your key>"
 $env:SOCIALOPS_API_KEY = "dev-agent-key"
+$env:AGENT_API_KEY = "dev-agent-service-key"
 fastapi dev app/main.py
 ```
 
 `SOCIALOPS_API_KEY` is the key the agent sends when it calls the API's agent tools.
 Without it every tool call fails with 401.
+`AGENT_API_KEY` is the key the API must send to the agent. Without it the agent refuses every call.
+Both can also go in `apps/agent/.env`.
 
 ## 4. Web (http://localhost:5173)
 
@@ -102,7 +105,8 @@ the live dashboard. Open the new conversation in the inbox to analyze it or gene
 | Draft matches the policy | Mentions 7 days / original condition | Invents details |
 | Delivery | `Sent` | `Failed` with a reason, or a 4xx/5xx from the script |
 
-If the agent step fails: 401 means `SOCIALOPS_API_KEY` is missing, 502 means Groq rejected
+If the agent step fails: 401 means `SOCIALOPS_API_KEY` is missing, 503 from the agent means `AGENT_API_KEY`
+is missing, 502 means Groq rejected
 the request (check `GROQ_API_KEY` and the model name in `apps/agent/app/config/settings.py`).
 
 ## Agent evaluation (needs only a Groq key)

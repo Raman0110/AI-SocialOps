@@ -19,7 +19,8 @@ Sensitive actions remain under application policy and human approval.
 - Support ticket list with status, assignee, and a link back to the conversation
 - Persistent agent runs and individual tool-execution audit records
 - API-key authentication, tenant isolation, and role-based authorization
-- Password login, JWT sessions, multi-workspace memberships, and workspace switching
+- Password login with two-step verification, revocable sessions, and workspace switching
+- Tamper-evident security log, and warnings on AI drafts that look manipulated
 - Development sandbox workflows for repeatable end-to-end validation
 
 ## Architecture
@@ -121,8 +122,11 @@ straight away and never resent automatically, because the customer may already h
 
 ## Security model
 
-Human users authenticate with email and password and receive a signed JWT containing the selected
-organization membership and role. A user may belong to multiple organizations and receives a new
+The [threat model](docs/THREAT_MODEL.md) lists each threat, the control against it, the test that
+proves the control, and the risks that remain. See [SECURITY.md](SECURITY.md) to report a problem.
+
+Human users authenticate with email and password, plus an authenticator app code if they turned on
+two-step verification, and receive a signed JWT containing the selected organization membership and role. A user may belong to multiple organizations and receives a new
 membership-scoped token when switching workspaces. Authenticated users can create a workspace, which
 atomically creates the organization and an Owner membership. Tenant-owned queries always enforce the
 organization selected in the authenticated token.
@@ -137,14 +141,17 @@ organization selected in the authenticated token.
 Changing or removing a membership invalidates its existing tokens immediately. The last Owner cannot
 be removed or demoted, and organization directory endpoints never expose another tenant.
 
-The Python agent uses a separate machine API key with the Agent role. It cannot manage organization
-members or call Owner/Admin endpoints. No API key can make changes that are audited against a person,
+The Python agent uses a separate machine API key with the `AiAgent` role, which reaches the agent
+tools and nothing else. Only a signed-in person can approve or reject what the agent proposed. No API key can make changes that are audited against a person,
 such as assigning a conversation or adding a member; those return 403. The sandbox webhook and development-data reset endpoint are
 disabled outside explicitly configured environments.
 
-Access tokens are currently kept in browser storage and expire after one hour. A production deployment
-should add refresh-token rotation or secure server-managed sessions and enforce a strong Content
-Security Policy.
+Access tokens last 10 minutes and are kept in memory only. A rotating, single-use refresh token in an
+`HttpOnly` cookie renews them, and using an old one again ends the session. Users can see and end their
+sessions under **Account security**. Five failed attempts lock an account for 15 minutes.
+
+Customer text is treated as hostile input to the model: it is wrapped as data, invisible characters are
+removed, and drafts with unknown links or leaked internals carry a warning for the operator.
 
 ## Tests
 
@@ -165,7 +172,7 @@ cd ../agent
 python -m evals.run
 ```
 
-The test suite covers authentication, tenant isolation, webhook idempotency, outbound delivery,
+The test suite covers authentication, session and MFA attacks, tenant isolation, webhook idempotency, outbound delivery,
 knowledge isolation, agent tools, approval workflows, UI integrations, and agent behavior rules.
 
 ## Documentation
@@ -173,10 +180,11 @@ knowledge isolation, agent tools, approval workflows, UI integrations, and agent
 - [Local development](docs/LOCAL_RUN.md)
 - [Instagram configuration](docs/INSTAGRAM_SETUP.md)
 - [Deployment guidance](docs/DEPLOYMENT.md)
+- [Threat model](docs/THREAT_MODEL.md)
 
 ## Current scope
 
 The repository provides a complete application prototype and sandbox workflow with browser login,
 tenant membership isolation, workspace switching, and RBAC. Production adoption still requires
-managed secrets, HTTPS, database backups, refresh-token rotation or server-managed sessions,
-background processing for AI work, and production observability.
+managed secrets, HTTPS, database backups, account recovery, background processing for AI work, and
+production observability.
