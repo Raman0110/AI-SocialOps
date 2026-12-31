@@ -7,6 +7,7 @@ using SocialOps.Api.Features.Identity.Application.Dtos;
 using SocialOps.Api.Features.Identity.Application.Services;
 using SocialOps.Api.Features.Organizations.Application.CreateOrganization;
 using SocialOps.Api.Features.Organizations.Application.Services;
+using SocialOps.Api.Shared.Auth;
 using SocialOps.Api.Shared.Tenancy;
 
 namespace SocialOps.Api.Features.Organizations.Controllers;
@@ -45,6 +46,7 @@ public sealed class OrganizationsController : ControllerBase
 
         var response = await _authService.CreateOrganizationAsync(
             RequireUserId(),
+            User.RequireSessionId(),
             request.Name,
             cancellationToken);
 

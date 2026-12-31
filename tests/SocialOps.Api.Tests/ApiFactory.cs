@@ -25,6 +25,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     public const string ViewerKeyA = "key-org-a-viewer";
     public const string InstagramAppSecret = "test-app-secret";
     public const string InstagramVerifyToken = "test-verify-token";
+    public const string AiAgentKeyA = "key-org-a-ai-agent";
     public const string AdminKeyA = "key-org-a-admin";
     public const string AdminKeyB = "key-org-b-admin";
     public const string UserEmail = "owner@example.com";
@@ -37,6 +38,10 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     public FakeOutboundSender Sender { get; } = new();
 
     public TestClock Clock { get; } = new();
+
+    // High enough that only the rate limit test, which lowers it, ever notices.
+    public int CredentialsPerMinute { get; init; } = 1000;
+    public int AiPerMinute { get; init; } = 1000;
 
     private readonly string _databaseName = Guid.NewGuid().ToString();
     private bool _seeded;
@@ -51,6 +56,10 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             {
                 ["ConnectionStrings:DefaultConnection"] = "Host=unused",
                 ["Agent:BaseUrl"] = "http://localhost:1",
+                ["Agent:ApiKey"] = "test-agent-service-key",
+                ["Security:MasterKey"] = "testing-only-socialops-master-key-at-least-32-bytes",
+                ["RateLimiting:CredentialsPerMinute"] = CredentialsPerMinute.ToString(),
+                ["RateLimiting:AiPerMinute"] = AiPerMinute.ToString(),
                 ["Authentication:Jwt:Issuer"] = "SocialOps.Tests",
                 ["Authentication:Jwt:Audience"] = "SocialOps.Tests",
                 ["Authentication:Jwt:SigningKey"] = "testing-only-socialops-signing-key-at-least-32-bytes",
@@ -59,6 +68,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
                 ["Outbound:AutomaticRetries"] = "false",
                 ["Instagram:AppSecret"] = InstagramAppSecret,
                 ["Instagram:VerifyToken"] = InstagramVerifyToken,
+                ["Authentication:ApiKey:Keys:9:Key"] = AiAgentKeyA,
+                ["Authentication:ApiKey:Keys:9:OrganizationId"] = OrgA.ToString(),
+                ["Authentication:ApiKey:Keys:9:Role"] = "AiAgent",
                 ["Authentication:ApiKey:Keys:0:Key"] = KeyA,
                 ["Authentication:ApiKey:Keys:0:OrganizationId"] = OrgA.ToString(),
                 ["Authentication:ApiKey:Keys:0:Role"] = "Agent",

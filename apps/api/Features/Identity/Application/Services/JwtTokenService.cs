@@ -21,6 +21,7 @@ public sealed class JwtTokenService
     public AuthSessionResponse Create(
         User user,
         OrganizationMembership membership,
+        Guid sessionId,
         IReadOnlyList<AuthOrganizationResponse> memberships)
     {
         var expiresAt = DateTime.UtcNow.AddMinutes(_options.AccessTokenMinutes);
@@ -35,7 +36,8 @@ public sealed class JwtTokenService
             new Claim(ClaimTypes.Role, membership.Role.ToString()),
             new Claim(SocialOpsClaimTypes.OrganizationId, membership.OrganizationId.ToString()),
             new Claim(SocialOpsClaimTypes.MembershipId, membership.Id.ToString()),
-            new Claim(SocialOpsClaimTypes.MembershipVersion, membership.Version.ToString())
+            new Claim(SocialOpsClaimTypes.MembershipVersion, membership.Version.ToString()),
+            new Claim(SocialOpsClaimTypes.SessionId, sessionId.ToString())
         };
 
         var credentials = new SigningCredentials(

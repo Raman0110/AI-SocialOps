@@ -1,6 +1,8 @@
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
 using SocialOps.Api.Features.AgentActions.Application.Abstractions;
 using SocialOps.Api.Features.AgentActions.Application.CreateTicketProposal;
+using SocialOps.Api.Features.Security.Application;
 using SocialOps.Api.Features.Tickets.Domain;
 using SocialOps.Api.Shared.Data;
 
@@ -10,16 +12,22 @@ public sealed class AgentActionService
 {
   private readonly IAgentActionRepository _actionRepository;
   private readonly SocialOpsDbContext _dbContext;
+  private readonly SecurityEventLog _securityLog;
 
-  public AgentActionService(IAgentActionRepository actionRepository, SocialOpsDbContext dbContext)
+  public AgentActionService(
+    IAgentActionRepository actionRepository,
+    SocialOpsDbContext dbContext,
+    SecurityEventLog securityLog)
   {
     _actionRepository = actionRepository;
     _dbContext = dbContext;
+    _securityLog = securityLog;
   }
 
   public async Task<Guid?> ApproveAsync(
     Guid actionId,
     Guid organizationId,
+    Guid reviewerId,
     CancellationToken cancellationToken = default)
   {
     var action = await _actionRepository.GetByIdAsync(actionId, cancellationToken);
@@ -53,7 +61,11 @@ public sealed class AgentActionService
     action.Status = AgentActionStatus.Approved;
     action.ReviewedAt = DateTime.UtcNow;
 
-    await _dbContext.SaveChangesAsync(cancellationToken);
+    if (!await TrySaveReviewAsync(cancellationToken)) return null;
+
+    await _securityLog.RecordAsync(
+        SecurityEventTypes.AiActionApproved, organizationId, reviewerId,
+        $"Approved AI action {action.Id}, which created ticket {ticket.Id}.");
 
     return ticket.Id;
   }
@@ -61,6 +73,7 @@ public sealed class AgentActionService
   public async Task<bool> RejectAsync(
     Guid actionId,
     Guid organizationId,
+    Guid reviewerId,
     CancellationToken cancellationToken = default)
   {
     var action = await _actionRepository.GetByIdAsync(actionId, cancellationToken);
@@ -76,8 +89,27 @@ public sealed class AgentActionService
 
     action.ReviewedAt = DateTime.UtcNow;
 
-    await _actionRepository.SaveChangesAsync(cancellationToken);
+    if (!await TrySaveReviewAsync(cancellationToken)) return false;
+
+    await _securityLog.RecordAsync(
+        SecurityEventTypes.AiActionRejected, organizationId, reviewerId, $"Rejected AI action {action.Id}.");
 
     return true;
+  }
+
+  // The status is a concurrency token, so when two people review at once only the first counts
+  // and an action never runs twice.
+  private async Task<bool> TrySaveReviewAsync(CancellationToken cancellationToken)
+  {
+    try
+    {
+      await _dbContext.SaveChangesAsync(cancellationToken);
+
+      return true;
+    }
+    catch (DbUpdateConcurrencyException)
+    {
+      return false;
+    }
   }
 }

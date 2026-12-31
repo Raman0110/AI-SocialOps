@@ -15,7 +15,7 @@ using SocialOps.Api.Features.Tickets.Domain;
 namespace SocialOps.Api.Features.AgentTools.Controllers;
 
 [ApiController]
-[Authorize(Policy = SocialOpsPolicies.TenantOperator)]
+[Authorize(Policy = SocialOpsPolicies.AgentTools)]
 [Route("internal/agent-tools")]
 public sealed class AgentToolsController : ControllerBase
 {

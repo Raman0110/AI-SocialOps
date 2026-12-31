@@ -15,6 +15,9 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(x => x.NormalizedEmail).HasMaxLength(320).IsRequired();
         builder.Property(x => x.PasswordHash).HasMaxLength(1000).IsRequired();
 
+        builder.Property(x => x.FailedLoginCount).IsConcurrencyToken();
+        builder.Property(x => x.TotpSecret).HasMaxLength(200);
+
         builder.HasIndex(x => x.NormalizedEmail).IsUnique();
     }
 }

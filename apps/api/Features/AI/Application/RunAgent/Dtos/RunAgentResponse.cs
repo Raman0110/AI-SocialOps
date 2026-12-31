@@ -5,5 +5,6 @@ public sealed record RunAgentResponse(
     string Model,
     IReadOnlyList<string> ToolsUsed,
     IReadOnlyList<Guid> PendingActionIds,
-    IReadOnlyList<RunAgentToolExecution> ToolExecutions
+    IReadOnlyList<RunAgentToolExecution> ToolExecutions,
+    IReadOnlyList<string>? SafetyFlags = null
 );

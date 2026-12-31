@@ -10,6 +10,9 @@ class Settings(BaseSettings):
     socialops_api_url: str = "http://localhost:8080"
     socialops_api_key: str = ""
 
+    # Callers of this service must send it as X-Agent-Key. Empty means nobody may call.
+    agent_api_key: str = ""
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",

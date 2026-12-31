@@ -5,6 +5,7 @@ using SocialOps.Api.Features.Customers.Domain;
 using SocialOps.Api.Features.Knowledge.Domain;
 using SocialOps.Api.Features.Identity.Domain;
 using SocialOps.Api.Features.Organizations.Domain;
+using SocialOps.Api.Features.Security.Domain;
 using SocialOps.Api.Features.SocialAccounts.Domain;
 using SocialOps.Api.Features.Tickets.Domain;
 
@@ -29,6 +30,8 @@ public class SocialOpsDbContext : DbContext
     public DbSet<AgentRun> AgentRuns => Set<AgentRun>();
     public DbSet<AgentToolExecution> AgentToolExecutions => Set<AgentToolExecution>();
     public DbSet<User> Users => Set<User>();
+    public DbSet<UserSession> UserSessions => Set<UserSession>();
+    public DbSet<SecurityEvent> SecurityEvents => Set<SecurityEvent>();
     public DbSet<OrganizationMembership> OrganizationMemberships => Set<OrganizationMembership>();
     public DbSet<OrganizationAuditEvent> OrganizationAuditEvents => Set<OrganizationAuditEvent>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
