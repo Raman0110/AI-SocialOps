@@ -16,7 +16,8 @@ public sealed class PendingAgentActionConfiguration : IEntityTypeConfiguration<P
 
     builder.Property(x => x.Status)
         .HasConversion<string>()
-        .HasMaxLength(50);
+        .HasMaxLength(50)
+        .IsConcurrencyToken();
 
     builder.Property(x => x.PayloadJson)
         .IsRequired();

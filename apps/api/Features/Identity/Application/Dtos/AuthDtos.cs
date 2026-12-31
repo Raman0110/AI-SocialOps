@@ -1,6 +1,11 @@
 namespace SocialOps.Api.Features.Identity.Application.Dtos;
 
-public sealed record LoginRequest(string Email, string Password, Guid? OrganizationId);
+public sealed record LoginRequest(
+    string Email,
+    string Password,
+    Guid? OrganizationId,
+    string? Code = null,
+    string? RecoveryCode = null);
 
 public sealed record SwitchOrganizationRequest(Guid OrganizationId);
 

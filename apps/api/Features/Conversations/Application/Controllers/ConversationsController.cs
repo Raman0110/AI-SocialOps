@@ -2,6 +2,7 @@
 using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using SocialOps.Api.Features.Conversations.Application.Services.SuggestReplyService;
 using SocialOps.Api.Features.Conversations.Application.Services.AnalyzeConversation;
 using SocialOps.Api.Features.Conversations.Application.Dtos.SuggestReply;
@@ -11,6 +12,7 @@ using SocialOps.Api.Features.Conversations.Application.GenerateAgentReply;
 using SocialOps.Api.Features.Conversations.Domain;
 using SocialOps.Api.Features.SocialAccounts.Domain;
 using SocialOps.Api.Shared.Auth;
+using SocialOps.Api.Shared.Configuration;
 using SocialOps.Api.Shared.Exceptions;
 using SocialOps.Api.Shared.Tenancy;
 
@@ -309,6 +311,7 @@ public sealed class ConversationsController : ControllerBase
     }
 
     [HttpPost("{conversationId:guid}/analyze")]
+    [EnableRateLimiting(RateLimitPolicies.Ai)]
     [Authorize(Policy = SocialOpsPolicies.TenantOperator)]
     public async Task<ActionResult<AnalyzeConversationResponse>> Analyze(Guid conversationId, CancellationToken cancellationToken)
     {
@@ -324,6 +327,7 @@ public sealed class ConversationsController : ControllerBase
     }
 
     [HttpPost("{conversationId:guid}/suggest-reply")]
+    [EnableRateLimiting(RateLimitPolicies.Ai)]
     [Authorize(Policy = SocialOpsPolicies.TenantOperator)]
     public async Task<ActionResult<SuggestReplyResponse>> SuggestReply(Guid conversationId, CancellationToken cancellationToken)
     {
@@ -340,6 +344,7 @@ public sealed class ConversationsController : ControllerBase
 
     [HttpPost(
     "{conversationId:guid}/agent-reply")]
+    [EnableRateLimiting(RateLimitPolicies.Ai)]
     [Authorize(Policy = SocialOpsPolicies.TenantOperator)]
     public async Task<ActionResult<GenerateAgentReplyResponse>> GenerateAgentReply(Guid conversationId, CancellationToken cancellationToken)
     {

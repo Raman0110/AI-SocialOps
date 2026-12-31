@@ -71,10 +71,10 @@ public sealed class MembershipService
 
         if (user is null)
         {
-            if (string.IsNullOrWhiteSpace(request.TemporaryPassword) || request.TemporaryPassword.Length < 8)
+            if (string.IsNullOrWhiteSpace(request.TemporaryPassword) || request.TemporaryPassword.Length < 12)
             {
                 throw new BusinessRuleException(
-                    "A temporary password with at least 8 characters is required for a new user.");
+                    "A temporary password with at least 12 characters is required for a new user.");
             }
 
             user = new User

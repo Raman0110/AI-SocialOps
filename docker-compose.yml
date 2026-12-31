@@ -13,7 +13,8 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-socialops}
 
     ports:
-      - "5432:5432"
+      # Only this machine, not the whole network.
+      - "127.0.0.1:5432:5432"
 
     volumes:
       - postgres_data:/var/lib/postgresql/data
@@ -37,8 +38,12 @@ services:
       ConnectionStrings__DefaultConnection: Host=postgres; Port=5432; Database=socialops; Username=socialops; Password=${POSTGRES_PASSWORD:-socialops}
 
       Agent__BaseUrl: http://agent:8000
+      # Shared with the agent below: it refuses callers that do not know this key.
+      Agent__ApiKey: ${AGENT_API_KEY:-dev-agent-service-key}
 
       Authentication__Jwt__SigningKey: ${JWT_SIGNING_KEY:-development-only-socialops-signing-key-change-in-production}
+
+      Security__MasterKey: ${SECURITY_MASTER_KEY:-development-only-socialops-master-key-change-in-production}
 
       # Real Instagram (leave blank to stay on the sandbox). See docs/INSTAGRAM_SETUP.md.
       Instagram__AppSecret: ${INSTAGRAM_APP_SECRET:-}
@@ -65,9 +70,10 @@ services:
       SOCIALOPS_API_URL: http://api:8080
       # Machine credential for secured internal tools; it has Agent rather than Owner access.
       SOCIALOPS_API_KEY: ${SOCIALOPS_API_KEY:-dev-agent-key}
+      AGENT_API_KEY: ${AGENT_API_KEY:-dev-agent-service-key}
 
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
 
   web:
     build:

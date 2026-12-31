@@ -47,6 +47,7 @@ using SocialOps.Api.Features.InboundWebhooks.Infrastructure;
 using SocialOps.Api.Features.Organizations.Application.Abstractions;
 using SocialOps.Api.Features.Organizations.Application.Services;
 using SocialOps.Api.Features.Organizations.Infrastructure;
+using SocialOps.Api.Features.Security.Application;
 using SocialOps.Api.Features.SocialAccounts.Application.Abstractions;
 using SocialOps.Api.Features.SocialAccounts.Application.Services;
 using SocialOps.Api.Features.SocialAccounts.Infrastructure;
@@ -89,10 +90,10 @@ public static class ApiServiceCollectionExtensions
                 "Authentication:Jwt:SigningKey must contain at least 32 bytes.");
         }
 
-        if (jwtOptions.AccessTokenMinutes is < 5 or > 1440)
+        if (jwtOptions.AccessTokenMinutes is < 5 or > 60)
         {
             throw new InvalidOperationException(
-                "Authentication:Jwt:AccessTokenMinutes must be between 5 and 1440.");
+                "Authentication:Jwt:AccessTokenMinutes must be between 5 and 60.");
         }
 
         services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));
@@ -138,7 +139,8 @@ public static class ApiServiceCollectionExtensions
                         if (!Guid.TryParse(membershipValue, out var membershipId) ||
                             !int.TryParse(versionValue, out var membershipVersion) ||
                             !Guid.TryParse(organizationValue, out var organizationId) ||
-                            !Enum.TryParse<MembershipRole>(roleValue, out var membershipRole))
+                            !Enum.TryParse<MembershipRole>(roleValue, out var membershipRole) ||
+                            !Guid.TryParse(principal?.FindFirstValue(SocialOpsClaimTypes.SessionId), out var sessionId))
                         {
                             context.Fail("The membership claims are invalid.");
                             return;
@@ -151,12 +153,16 @@ public static class ApiServiceCollectionExtensions
                                  x.OrganizationId == organizationId &&
                                  x.Version == membershipVersion &&
                                  x.Role == membershipRole &&
-                                 x.User.IsActive,
+                                 x.User.IsActive &&
+                                 dbContext.UserSessions.Any(session =>
+                                     session.Id == sessionId &&
+                                     session.UserId == x.UserId &&
+                                     session.RevokedAt == null),
                             context.HttpContext.RequestAborted);
 
                         if (!membershipIsCurrent)
                         {
-                            context.Fail("The membership is no longer active.");
+                            context.Fail("The membership or session is no longer active.");
                         }
                     }
                 };
@@ -183,6 +189,19 @@ public static class ApiServiceCollectionExtensions
                 policy => policy
                     .RequireAuthenticatedUser()
                     .RequireRole(SocialOpsRoles.TenantAdmins));
+
+            options.AddPolicy(
+                SocialOpsPolicies.AgentTools,
+                policy => policy
+                    .RequireAuthenticatedUser()
+                    .RequireRole(SocialOpsRoles.AgentToolUsers));
+
+            options.AddPolicy(
+                SocialOpsPolicies.HumanOperator,
+                policy => policy
+                    .RequireAuthenticatedUser()
+                    .RequireRole(SocialOpsRoles.TenantOperators)
+                    .RequireClaim(SocialOpsClaimTypes.SessionId));
         });
 
         return services;
@@ -226,9 +245,18 @@ public static class ApiServiceCollectionExtensions
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<OrganizationService>();
         services.AddScoped<CustomerService>();
+        // OWASP's figure for PBKDF2-HMAC-SHA512; the framework default is 100,000. Older hashes are
+        // upgraded the next time their owner signs in.
+        services.Configure<PasswordHasherOptions>(options => options.IterationCount = 210_000);
         services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
         services.AddScoped<JwtTokenService>();
         services.AddScoped<AuthService>();
+        services.AddScoped<AccountService>();
+        services.AddScoped<CredentialService>();
+        services.AddScoped<SessionService>();
+        services.AddSingleton<SecurityKeys>();
+        services.AddSingleton<MfaSecretProtector>();
+        services.AddSingleton<SecurityEventLog>();
         services.AddScoped<MembershipService>();
         services.AddScoped<DevelopmentDataResetService>();
         services.AddScoped<SocialAccountService>();
@@ -261,6 +289,7 @@ public static class ApiServiceCollectionExtensions
         {
             client.BaseAddress = settings.BaseUrl;
             client.Timeout = settings.Timeout;
+            client.DefaultRequestHeaders.Add("X-Agent-Key", settings.ApiKey);
         }
 
         services
@@ -336,7 +365,8 @@ public static class ApiServiceCollectionExtensions
                 policy
                     .WithOrigins(origins)
                     .AllowAnyHeader()
-                    .AllowAnyMethod();
+                    .AllowAnyMethod()
+                    .AllowCredentials();
             });
         });
 
@@ -345,6 +375,7 @@ public static class ApiServiceCollectionExtensions
 
     private sealed record AgentHttpClientSettings(
         Uri BaseUrl,
+        string ApiKey,
         TimeSpan Timeout,
         int RetryAttempts,
         TimeSpan RetryDelay)
@@ -352,6 +383,14 @@ public static class ApiServiceCollectionExtensions
         public static AgentHttpClientSettings FromConfiguration(IConfiguration configuration)
         {
             var baseUrl = configuration["Agent:BaseUrl"] ?? throw new InvalidOperationException("Agent:BaseUrl is required.");
+            var apiKey = configuration["Agent:ApiKey"];
+
+            if (string.IsNullOrWhiteSpace(apiKey))
+            {
+                throw new InvalidOperationException(
+                    "Agent:ApiKey is required and must match AGENT_API_KEY of the agent service.");
+            }
+
             var timeoutSeconds = configuration.GetValue<int?>("Agent:TimeoutSeconds") ?? 30;
             var retryAttempts = configuration.GetValue<int?>("Agent:Retry:MaxAttempts") ?? 2;
             var retryDelayMilliseconds =
@@ -377,6 +416,7 @@ public static class ApiServiceCollectionExtensions
 
             return new AgentHttpClientSettings(
                 new Uri(baseUrl),
+                apiKey,
                 TimeSpan.FromSeconds(timeoutSeconds),
                 retryAttempts,
                 TimeSpan.FromMilliseconds(retryDelayMilliseconds));

@@ -4,6 +4,7 @@ using SocialOps.Api.Features.AI.Application.RunAgent.Dtos;
 using SocialOps.Api.Features.AI.Infrastructure;
 using SocialOps.Api.Features.Conversations.Application.Abstractions;
 using SocialOps.Api.Features.Conversations.Application.Dtos;
+using SocialOps.Api.Features.Security.Application;
 
 namespace SocialOps.Api.Features.Conversations.Application.GenerateAgentReply;
 
@@ -13,17 +14,20 @@ public sealed class GenerateAgentReplyService
   private readonly IMessageRepository _messageRepository;
   private readonly AgentClient _agentClient;
   private readonly IAgentRunRepository _agentRunRepository;
+  private readonly SecurityEventLog _securityLog;
 
   public GenerateAgentReplyService(
       IConversationRepository conversationRepository,
       IMessageRepository messageRepository,
       AgentClient agentClient,
-      IAgentRunRepository agentRunRepository)
+      IAgentRunRepository agentRunRepository,
+      SecurityEventLog securityLog)
   {
     _conversationRepository = conversationRepository;
     _messageRepository = messageRepository;
     _agentClient = agentClient;
     _agentRunRepository = agentRunRepository;
+    _securityLog = securityLog;
   }
 
   public async Task<GenerateAgentReplyResponse?> GenerateAsync(Guid conversationId, CancellationToken cancellationToken = default)
@@ -94,9 +98,21 @@ public sealed class GenerateAgentReplyService
 
     await _agentRunRepository.SaveChangesAsync(cancellationToken);
 
+    var safetyFlags = result.SafetyFlags ?? [];
+
+    if (safetyFlags.Count > 0)
+    {
+      await _securityLog.RecordAsync(
+          SecurityEventTypes.AiReplyFlagged,
+          conversation.OrganizationId,
+          userId: null,
+          $"AI run {agentRun.Id} was flagged: {string.Join(", ", safetyFlags)}.");
+    }
+
     return new GenerateAgentReplyResponse(
         result.Reply,
         result.ToolsUsed,
-        result.PendingActionIds);
+        result.PendingActionIds,
+        safetyFlags);
   }
 }

@@ -5,6 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 from groq import GroqError
 
+from app.config.settings import settings
 from app.features.conversation_agent import service, tools
 from app.features.conversation_agent.models import RunConversationAgentRequest
 from app.main import app
@@ -198,12 +199,14 @@ async def test_endless_tool_loop_becomes_agent_run_error(fake_model, api_calls):
         await service.run_conversation_agent(request())
 
 
-def test_endpoint_returns_502_when_the_agent_fails(fake_model):
+def test_endpoint_returns_502_when_the_agent_fails(fake_model, monkeypatch):
+    monkeypatch.setattr(settings, "agent_api_key", "test-key")
     fake_model([GroqError("boom")])
 
     response = TestClient(app).post(
         "/agent/run",
         json={"conversation_id": CONVERSATION_ID, "message": "hi"},
+        headers={"X-Agent-Key": "test-key"},
     )
 
     assert response.status_code == 502

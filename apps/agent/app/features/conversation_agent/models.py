@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 
 class RunConversationAgentRequest(BaseModel):
     conversation_id: str
-    message: str
+    message: str = Field(max_length=10_000)
 
 
 class ToolExecutionResult(BaseModel):
@@ -26,5 +26,8 @@ class RunConversationAgentResponse(BaseModel):
     pendingActionIds: list[str] = Field(default_factory=list)
 
     toolExecutions: list[ToolExecutionResult] = Field(default_factory=list)
+
+    # Reasons for the operator to look closer before sending; see app/security/reply_guard.py.
+    safetyFlags: list[str] = Field(default_factory=list)
 
     model: str

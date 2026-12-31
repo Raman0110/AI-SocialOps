@@ -71,6 +71,9 @@ public sealed class DevelopmentDataResetService
         await _dbContext.OrganizationMemberships
             .Where(membership => membership.OrganizationId == organizationId)
             .ExecuteDeleteAsync(cancellationToken);
+        await _dbContext.UserSessions
+            .Where(session => membershipUserIds.Contains(session.UserId) && !session.User.Memberships.Any())
+            .ExecuteDeleteAsync(cancellationToken);
         await _dbContext.Users
             .Where(user => membershipUserIds.Contains(user.Id) && !user.Memberships.Any())
             .ExecuteDeleteAsync(cancellationToken);
