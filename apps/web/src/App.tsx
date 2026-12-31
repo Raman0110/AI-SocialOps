@@ -13,6 +13,7 @@ import { runtimeConfig } from "./shared/config/runtime";
 import { useAuth } from "./modules/auth/context/useAuth";
 import { LoginPage } from "./modules/auth/pages/LoginPage";
 import { WorkspaceModal } from "./modules/auth/components/WorkspaceModal";
+import { AccountSecurityPage } from "./modules/account/pages/AccountSecurityPage";
 import { OrganizationSettingsPage } from "./modules/settings/pages/OrganizationSettingsPage";
 
 function App() {
@@ -20,7 +21,7 @@ function App() {
   // Set when another page links to a conversation; the inbox opens it on arrival.
   const [linkedConversationId, setLinkedConversationId] = useState<string | null>(null);
   const [workspaceModalOpen, setWorkspaceModalOpen] = useState(false);
-  const { session, login, logout, switchOrganization, createOrganization } = useAuth();
+  const { session, restoring, login, logout, switchOrganization, createOrganization } = useAuth();
   const organizationId = session?.organization.id ?? "";
   const canManageOrganization =
     session?.organization.role === "Owner" || session?.organization.role === "Admin";
@@ -61,8 +62,16 @@ function App() {
       title: "Organization Settings",
       description: "Manage workspace members and role-based access",
     },
+    account: {
+      title: "Account security",
+      description: "Two-step verification, password and active sessions",
+    },
   };
   const currentPageMeta = pageMeta[activeKey] ?? pageMeta.dashboard;
+
+  if (restoring && !session) {
+    return <div role="status" aria-busy="true" className="min-h-screen bg-canvas"><span className="sr-only">Restoring your session...</span></div>;
+  }
 
   return (
     <>
@@ -82,7 +91,7 @@ function App() {
         isMockData={runtimeConfig.useMocks}
         canManageOrganization={canManageOrganization}
         onSwitchWorkspace={() => setWorkspaceModalOpen(true)}
-        onLogout={logout}
+        onLogout={() => void logout()}
         onNavigate={(key) => {
           if (
             key === "dashboard" ||
@@ -93,7 +102,8 @@ function App() {
             key === "agent-runs" ||
             key === "knowledge" ||
             key === "social-accounts" ||
-            key === "settings"
+            key === "settings" ||
+            key === "account"
           ) {
             setLinkedConversationId(null);
             setActiveKey(key);
@@ -125,6 +135,8 @@ function App() {
           <AgentRunsPage organizationId={organizationId} />
         ) : activeKey === "knowledge" ? (
           <KnowledgePage />
+        ) : activeKey === "account" ? (
+          <AccountSecurityPage />
         ) : activeKey === "settings" ? (
           <OrganizationSettingsPage
             currentUserId={session.user.id}

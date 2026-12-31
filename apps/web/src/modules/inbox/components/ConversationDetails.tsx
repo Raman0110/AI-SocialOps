@@ -284,6 +284,7 @@ export function ConversationDetails({
           <ReplyBox
             key={conversation.id}
             suggestedReply={agentReplyState.data?.reply ?? null}
+            safetyFlags={agentReplyState.data?.safetyFlags}
             isGeneratingReply={agentReplyState?.isLoading}
             onGenerateReply={onSuggestReply}
             onSend={onSendMessage}

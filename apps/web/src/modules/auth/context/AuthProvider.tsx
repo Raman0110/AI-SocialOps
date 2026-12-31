@@ -1,54 +1,46 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import {
   createOrganization as createOrganizationRequest,
   login as loginRequest,
+  logout as logoutRequest,
   switchOrganization as switchOrganizationRequest,
 } from "../../../api/auth";
+import { refreshSession } from "../../../api/client";
 import {
   clearStoredSession,
   getStoredSession,
   setStoredSession,
+  subscribeToSession,
 } from "../services/authStorage";
-import type { AuthSession } from "../types/auth";
 import { AuthContext, type AuthContextValue } from "./authContextDefinition";
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<AuthSession | null>(() => getStoredSession());
+  const session = useSyncExternalStore(subscribeToSession, getStoredSession);
+  const [restoring, setRestoring] = useState(true);
 
   useEffect(() => {
-    const handleUnauthorized = () => {
-      clearStoredSession();
-      setSession(null);
-    };
-
-    window.addEventListener("socialops:unauthorized", handleUnauthorized);
-    return () => window.removeEventListener("socialops:unauthorized", handleUnauthorized);
+    // After a reload the refresh cookie is all that is left of the session.
+    void refreshSession().finally(() => setRestoring(false));
   }, []);
 
   const value = useMemo<AuthContextValue>(() => ({
     session,
-    login: async (input) => {
-      clearStoredSession();
-      const nextSession = await loginRequest(input);
-      setStoredSession(nextSession);
-      setSession(nextSession);
+    restoring,
+    login: async (input) => setStoredSession(await loginRequest(input)),
+    logout: async () => {
+      try {
+        await logoutRequest();
+      } catch {
+        // Offline: this browser still forgets the access token below.
+      } finally {
+        clearStoredSession();
+      }
     },
-    logout: () => {
-      clearStoredSession();
-      setSession(null);
-    },
-    switchOrganization: async (organizationId) => {
-      const nextSession = await switchOrganizationRequest(organizationId);
-      setStoredSession(nextSession);
-      setSession(nextSession);
-    },
-    createOrganization: async (name) => {
-      const nextSession = await createOrganizationRequest(name);
-      setStoredSession(nextSession);
-      setSession(nextSession);
-    },
-  }), [session]);
+    switchOrganization: async (organizationId) =>
+      setStoredSession(await switchOrganizationRequest(organizationId)),
+    createOrganization: async (name) => setStoredSession(await createOrganizationRequest(name)),
+  }), [session, restoring]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

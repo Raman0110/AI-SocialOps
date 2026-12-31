@@ -11,6 +11,11 @@ vi.mock("../../../api/memberships", () => ({
   deleteMembership: vi.fn(),
 }));
 
+vi.mock("../../../api/security", () => ({
+  getSecurityEvents: vi.fn().mockResolvedValue([]),
+  verifySecurityLog: vi.fn(),
+}));
+
 describe("OrganizationSettingsPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();

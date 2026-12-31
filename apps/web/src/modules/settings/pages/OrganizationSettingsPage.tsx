@@ -13,6 +13,7 @@ import {
   type OrganizationAuditEvent,
 } from "../../../api/memberships";
 import type { OrganizationRole } from "../../auth/types/auth";
+import { SecurityLogPanel } from "../components/SecurityLogPanel";
 
 const roles: OrganizationRole[] = ["Owner", "Admin", "Agent", "Viewer"];
 
@@ -190,6 +191,8 @@ export function OrganizationSettingsPage({
         </div>
       </Panel>
 
+      <SecurityLogPanel />
+
       <Modal
         title="Add organization member"
         open={modalOpen}
@@ -214,7 +217,7 @@ export function OrganizationSettingsPage({
             label="Temporary password"
             name="temporaryPassword"
             extra="Required for a new user; ignored when adding an existing user to another workspace."
-            rules={[{ min: 8 }]}
+            rules={[{ min: 12 }]}
           >
             <Input.Password autoComplete="new-password" />
           </Form.Item>

@@ -9,6 +9,10 @@ export function login(input: LoginInput): Promise<AuthSession> {
   });
 }
 
+export function logout(): Promise<void> {
+  return request<void>({ method: "POST", url: "/api/auth/logout" });
+}
+
 export function switchOrganization(organizationId: string): Promise<AuthSession> {
   return request<AuthSession>({
     method: "POST",

@@ -9,6 +9,8 @@ export interface AgentReplyResult {
   reply: string;
   toolsUsed: string[];
   pendingActionIds: string[];
+  /** Reasons to look closer before sending; absent for mock data. */
+  safetyFlags?: string[];
 }
 
 export async function analyzeMessage(message: string): Promise<MessageAnalysis> {
